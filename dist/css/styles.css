@@ -1,0 +1,835 @@
+/* ==========================================================================
+   NSP CostCalc - Industrial Engineering Stylesheet
+   Company: NSP Engineering Products
+   Design: Compact spreadsheet-style, white/light-grey backgrounds,
+           restrained navy-blue accents, readable monospace numeric values,
+           clean engineering print stylesheet (A4 format).
+   ========================================================================== */
+
+:root {
+  --primary: #1e3a8a;          /* Navy blue accent */
+  --primary-hover: #172554;
+  --primary-light: #eff6ff;
+  --secondary: #475569;        /* Slate */
+  --bg-app: #f8fafc;           /* Light grey background */
+  --bg-card: #ffffff;
+  --bg-table-header: #f1f5f9;
+  --bg-subtle: #f8fafc;
+  --border-color: #cbd5e1;
+  --border-focus: #2563eb;
+  --text-main: #0f172a;        /* High-contrast dark slate */
+  --text-muted: #64748b;
+  --success: #15803d;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  line-height: 1.45;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Container */
+.app-container {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 16px 20px 60px 20px;
+}
+
+/* Header */
+.app-header {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--primary);
+  border-radius: var(--radius-md);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.brand-block h1 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--primary);
+  letter-spacing: -0.3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-subtitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.brand-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  background-color: transparent;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn-primary {
+  background-color: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+.btn-primary:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.btn-secondary {
+  background-color: #ffffff;
+  color: var(--secondary);
+  border-color: var(--border-color);
+}
+.btn-secondary:hover {
+  background-color: #f1f5f9;
+  color: var(--text-main);
+  border-color: #94a3b8;
+}
+
+.btn-danger {
+  background-color: #ffffff;
+  color: var(--danger);
+  border-color: #fecaca;
+}
+.btn-danger:hover {
+  background-color: #fee2e2;
+  border-color: var(--danger);
+}
+
+.btn-sm {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.btn-icon {
+  padding: 3px 6px;
+  line-height: 1;
+}
+
+.btn-sample {
+  background-color: #f0fdf4;
+  color: #166534;
+  border-color: #bbf7d0;
+  font-weight: 600;
+}
+.btn-sample:hover {
+  background-color: #dcfce7;
+  border-color: #86efac;
+}
+
+.btn:disabled, .btn[disabled] {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  box-shadow: none !important;
+}
+
+/* Notification & Status Banner */
+.notification-banner {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  margin-bottom: 14px;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid transparent;
+}
+
+.notification-banner.warning {
+  display: flex;
+  background-color: #fefce8;
+  color: #854d0e;
+  border-color: #fef08a;
+}
+
+.notification-banner.danger {
+  display: flex;
+  background-color: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.notification-banner.success {
+  display: flex;
+  background-color: #f0fdf4;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+/* Sections & Cards */
+.calc-section {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.section-header {
+  background-color: var(--bg-table-header);
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-subtitle {
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--text-muted);
+  text-transform: none;
+}
+
+.section-body {
+  padding: 12px 14px;
+}
+
+/* Form Controls */
+.form-control, .form-select {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--text-main);
+  background-color: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  line-height: 1.4;
+  width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.form-control:focus, .form-select:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.form-control.is-invalid, .form-select.is-invalid {
+  border-color: var(--danger) !important;
+  background-color: #fffafa !important;
+}
+
+.form-control-mono {
+  font-family: var(--font-mono);
+}
+
+/* Grid Layout for Job Info */
+.job-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.form-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+/* Spreadsheet Tables */
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.sheet-table th {
+  background-color: var(--bg-table-header);
+  color: var(--secondary);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  padding: 7px 8px;
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.sheet-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  vertical-align: middle;
+  background-color: #ffffff;
+}
+
+.sheet-table tr.row-invalid td {
+  background-color: #fef2f2 !important;
+}
+
+.sheet-table tr:hover td {
+  background-color: #fbfcfe;
+}
+
+/* Dimensions Input Flex inside Table Cell */
+.dim-inputs-grid {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dim-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background-color: #f8fafc;
+  padding: 2px 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-sm);
+}
+
+.dim-item label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+.dim-item input {
+  width: 60px;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.dim-unit {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* S.No Cell */
+.sno-cell {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--secondary);
+  width: 75px;
+}
+
+.sno-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* Material Type Cell Stack */
+.mat-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.density-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.density-input {
+  width: 65px;
+  padding: 1px 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+/* Weight Policy Options */
+.weight-policy-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.weight-policy-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Numerical formatting */
+.num-cell {
+  text-align: right;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.col-qty {
+  width: 80px;
+}
+
+.col-price {
+  width: 120px;
+}
+
+/* Grand Total Row in Table */
+.tr-total td {
+  background-color: #f8fafc;
+  font-weight: 700;
+  border-top: 2px solid var(--secondary);
+}
+
+/* Expandable Details Row */
+.details-summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 11px;
+  user-select: none;
+}
+.details-summary:hover {
+  text-decoration: underline;
+}
+
+.expandable-details-content {
+  font-size: 11px;
+  color: var(--text-muted);
+  background-color: #f8fafc;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+}
+
+/* Component Breakdown Cards inside Operations Section */
+.component-subtotals-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background-color: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.comp-pill {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  background-color: #ffffff;
+  border: 1px solid var(--border-color);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  gap: 6px;
+}
+
+.comp-pill strong {
+  color: var(--primary);
+}
+
+/* Financial Summary Grid */
+.summary-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .summary-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.summary-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12px;
+}
+
+.summary-table td:last-child {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.summary-label {
+  color: var(--secondary);
+  font-weight: 500;
+}
+
+.summary-value {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.summary-highlight {
+  background-color: #f1f5f9;
+  font-weight: 700 !important;
+}
+
+.summary-highlight td {
+  font-size: 13px;
+  color: var(--primary);
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.summary-final {
+  background-color: #eff6ff;
+  border-top: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+}
+
+.summary-final td {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+/* Pricing Method Selector Radio Group */
+.pricing-method-box {
+  background-color: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.radio-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 14px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.help-text {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Quick Tools Bar at Bottom */
+.sticky-footer-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: #ffffff;
+  border-top: 2px solid var(--primary);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+  padding: 8px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 100;
+}
+
+.sticky-totals {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+
+.sticky-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.sticky-stat-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.sticky-stat-val {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--primary);
+}
+
+/* Hidden elements */
+.d-none {
+  display: none !important;
+}
+
+/* ==========================================================================
+   PRINT STYLESHEET - Professional Engineering Quotation (A4)
+   ========================================================================== */
+@media print, (print) {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 10mm;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt;
+    line-height: 1.3;
+  }
+
+  .app-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Hide interactive controls */
+  .header-actions,
+  .btn,
+  .notification-banner,
+  .sticky-footer-bar,
+  .action-col,
+  .btn-group-actions,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-header {
+    border: none !important;
+    border-bottom: 2pt solid #1e3a8a !important;
+    padding: 0 0 8pt 0 !important;
+    margin-bottom: 12pt !important;
+  }
+
+  .brand-block h1 {
+    font-size: 16pt !important;
+    color: #1e3a8a !important;
+  }
+
+  .calc-section {
+    border: 1pt solid #cbd5e1 !important;
+    margin-bottom: 10pt !important;
+    page-break-inside: avoid;
+  }
+
+  .section-header {
+    background-color: #f1f5f9 !important;
+    border-bottom: 1pt solid #cbd5e1 !important;
+    padding: 4pt 8pt !important;
+  }
+
+  .section-title {
+    font-size: 10pt !important;
+    color: #1e3a8a !important;
+  }
+
+  .section-body {
+    padding: 6pt 8pt !important;
+  }
+
+  .sheet-table th, .sheet-table td {
+    padding: 3pt 5pt !important;
+    font-size: 8.5pt !important;
+    border: 0.5pt solid #94a3b8 !important;
+  }
+
+  .sheet-table th {
+    background-color: #f1f5f9 !important;
+    color: #000000 !important;
+  }
+
+  input, select, textarea {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    font-size: 8.5pt !important;
+    color: #000000 !important;
+  }
+
+  .form-control, .form-select {
+    box-shadow: none !important;
+  }
+
+  .summary-final {
+    background-color: #f8fafc !important;
+    border-top: 1.5pt solid #1e3a8a !important;
+    border-bottom: 1.5pt solid #1e3a8a !important;
+  }
+
+  .summary-final td {
+    color: #1e3a8a !important;
+    font-size: 12pt !important;
+  }
+
+  /* Print signature block */
+  .print-signatures {
+    display: flex !important;
+    justify-content: space-between;
+    margin-top: 25pt;
+    padding-top: 10pt;
+    border-top: 1pt dashed #cbd5e1;
+    page-break-inside: avoid;
+  }
+
+  .signature-box {
+    width: 200px;
+    text-align: center;
+    font-size: 9pt;
+  }
+
+  .signature-line {
+    border-top: 1pt solid #000000;
+    margin-top: 40px;
+    padding-top: 4px;
+    font-weight: 600;
+  }
+}
+
+/* On-screen Print Preview Emulation Mode */
+body.emulate-print {
+  background-color: #e2e8f0 !important;
+  color: #000000 !important;
+}
+
+body.emulate-print .app-container {
+  max-width: 900px !important;
+  background-color: #ffffff !important;
+  padding: 30px !important;
+  margin: 20px auto !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  border: 1px solid #cbd5e1;
+}
+
+body.emulate-print .header-actions,
+body.emulate-print .notification-banner,
+body.emulate-print .sticky-footer-bar,
+body.emulate-print .action-col,
+body.emulate-print .btn-group-actions,
+body.emulate-print .no-print {
+  display: none !important;
+}
+
+body.emulate-print .print-preview-bar {
+  display: flex !important;
+}
+
+body.emulate-print .app-header {
+  border: none !important;
+  border-bottom: 2px solid #1e3a8a !important;
+  padding: 0 0 10px 0 !important;
+  margin-bottom: 14px !important;
+}
+
+body.emulate-print .calc-section {
+  border: 1px solid #cbd5e1 !important;
+  margin-bottom: 12px !important;
+}
+
+body.emulate-print input, 
+body.emulate-print select, 
+body.emulate-print textarea {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  pointer-events: none;
+}
+
+body.emulate-print .print-signatures {
+  display: flex !important;
+  justify-content: space-between;
+  margin-top: 30px;
+  padding-top: 15px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+body.emulate-print .signature-box {
+  width: 200px;
+  text-align: center;
+  font-size: 11px;
+}
+
+body.emulate-print .signature-line {
+  border-top: 1px solid #000000;
+  margin-top: 40px;
+  padding-top: 4px;
+  font-weight: 600;
+}

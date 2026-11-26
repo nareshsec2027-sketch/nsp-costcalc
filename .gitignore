@@ -1,0 +1,24 @@
+# Operating System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and runtime artifacts
+*.log
+.vscode/
+.idea/
+
+# Local test fixtures and screenshots
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.xlsx
+screenshots/
+audit_screenshots/
+tests/
+
+# Dependencies / caches if any
+node_modules/
+.pytest_cache/
+__pycache__/

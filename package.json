@@ -1,0 +1,20 @@
+{
+  "name": "nsp-costcalc",
+  "version": "1.0.0",
+  "description": "NSP CostCalc - Material & Manufacturing Cost Calculator for NSP Engineering Products",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node tests/test_calculator.js",
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "engineering",
+    "manufacturing",
+    "cost-calculator",
+    "sheetjs",
+    "static-web-app"
+  ],
+  "author": "NSP Engineering Products",
+  "license": "UNLICENSED"
+}
