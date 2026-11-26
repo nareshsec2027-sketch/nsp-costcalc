@@ -422,7 +422,16 @@
     }
 
     /**
+     * Financial integer-paisa currency rounding helper (2 decimal places)
+     */
+    function roundPaisa(val) {
+        return Math.round((Number(val) || 0) * 100) / 100;
+    }
+
+    /**
      * Commercial pricing calculation: Profit Margin vs Markup
+     * Implements consistent 2-decimal currency rounding at every stage
+     * so Taxable Amount + GST Amount strictly equals Final Payable Amount without paisa drift.
      */
     function calculateCommercialPricing(manufacturingCost, pricingOptions) {
         pricingOptions = pricingOptions || {};
@@ -432,6 +441,7 @@
         const discountValue = parseNonNegativeNumber(pricingOptions.discountValue) || 0;
         const gstRate = parseNonNegativeNumber(pricingOptions.gstRate) || 0;
 
+        const mfgCost = roundPaisa(manufacturingCost);
         let sellingPriceBeforeDiscount = 0;
         let profitAmount = 0;
 
@@ -439,26 +449,27 @@
             if (percentage >= 100) {
                 throw new Error('Profit margin percentage must be less than 100%.');
             }
-            sellingPriceBeforeDiscount = manufacturingCost / (1 - percentage / 100);
-            profitAmount = sellingPriceBeforeDiscount - manufacturingCost;
+            const preDiscountUnrounded = mfgCost / (1 - percentage / 100);
+            profitAmount = roundPaisa(preDiscountUnrounded - mfgCost);
+            sellingPriceBeforeDiscount = roundPaisa(mfgCost + profitAmount);
         } else {
-            profitAmount = manufacturingCost * (percentage / 100);
-            sellingPriceBeforeDiscount = manufacturingCost + profitAmount;
+            profitAmount = roundPaisa(mfgCost * (percentage / 100));
+            sellingPriceBeforeDiscount = roundPaisa(mfgCost + profitAmount);
         }
 
         let discountAmount = 0;
         if (discountType === 'PERCENT') {
-            discountAmount = sellingPriceBeforeDiscount * (Math.min(100, discountValue) / 100);
+            discountAmount = roundPaisa(sellingPriceBeforeDiscount * (Math.min(100, discountValue) / 100));
         } else {
-            discountAmount = Math.min(sellingPriceBeforeDiscount, discountValue);
+            discountAmount = roundPaisa(Math.min(sellingPriceBeforeDiscount, discountValue));
         }
 
-        const sellingPriceAfterDiscount = Math.max(0, sellingPriceBeforeDiscount - discountAmount);
-        const gstAmount = sellingPriceAfterDiscount * (gstRate / 100);
-        const finalAmount = sellingPriceAfterDiscount + gstAmount;
+        const sellingPriceAfterDiscount = roundPaisa(Math.max(0, sellingPriceBeforeDiscount - discountAmount));
+        const gstAmount = roundPaisa(sellingPriceAfterDiscount * (gstRate / 100));
+        const finalAmount = roundPaisa(sellingPriceAfterDiscount + gstAmount);
 
         return {
-            manufacturingCost,
+            manufacturingCost: mfgCost,
             pricingMethod: method,
             percentage,
             profitAmount,
@@ -601,7 +612,9 @@
         // Sum component subtotals
         for (const k in result.componentBreakdowns) {
             const c = result.componentBreakdowns[k];
-            c.subtotal = c.materialCost + c.machiningCost;
+            c.materialCost = roundPaisa(c.materialCost);
+            c.machiningCost = roundPaisa(c.machiningCost);
+            c.subtotal = roundPaisa(c.materialCost + c.machiningCost);
         }
 
         // 3. Process accessories
@@ -630,7 +643,10 @@
         });
 
         // 4. Manufacturing Cost
-        result.totalManufacturingCost = result.totalMaterialCost + result.totalMachiningCost + result.totalAccessoriesCost;
+        result.totalMaterialCost = roundPaisa(result.totalMaterialCost);
+        result.totalMachiningCost = roundPaisa(result.totalMachiningCost);
+        result.totalAccessoriesCost = roundPaisa(result.totalAccessoriesCost);
+        result.totalManufacturingCost = roundPaisa(result.totalMaterialCost + result.totalMachiningCost + result.totalAccessoriesCost);
 
         // 5. Commercial pricing
         result.commercial = calculateCommercialPricing(result.totalManufacturingCost, pricing);
@@ -648,8 +664,11 @@
             jobInfo: {
                 productName: 'Sample Fixture Base Assembly',
                 productCode: 'DEMO-FIX-01',
-                customerName: 'Apex Tooling Corp',
-                referenceNumber: 'DEMO-QUO-2026',
+                customerName: 'Precision Engineering Works',
+                customerAddress: 'Plot 12, Industrial Estate, Ambattur, Chennai',
+                kindAttention: 'Purchase Manager',
+                referenceNumber: 'DEMO-QUO-2026-01',
+                hsnCode: '',
                 date: new Date().toISOString().split('T')[0],
                 description: 'Demonstration fixture calculation with machined base plate and structural tube.'
             },

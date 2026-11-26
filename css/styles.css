@@ -636,12 +636,189 @@ body {
 }
 
 /* ==========================================================================
-   PRINT STYLESHEET - Professional Engineering Quotation (A4)
+   DEDICATED 4-COLUMN PRINT & PRINT-PREVIEW QUOTATION STYLES
+   Matches exactly the professional 4-column Excel quotation layout
    ========================================================================== */
+
+.dedicated-print-quotation {
+  display: none;
+  font-family: Arial, sans-serif;
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
+.print-doc {
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.print-header-banner {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.print-letterhead-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.print-title {
+  text-align: center;
+  font-size: 16pt;
+  font-weight: 700;
+  color: #142e60;
+  letter-spacing: 1px;
+  margin: 6px 0 10px 0;
+}
+
+.print-meta-grid {
+  display: flex;
+  justify-content: space-between;
+  border: 1px solid #cbd5e1;
+  padding: 8px 12px;
+  font-size: 10pt;
+  line-height: 1.4;
+  margin-bottom: 8px;
+  background-color: #ffffff;
+}
+
+.print-meta-left {
+  width: 58%;
+}
+
+.print-meta-right {
+  width: 38%;
+  text-align: right;
+}
+
+.print-meta-right .meta-lbl {
+  font-weight: 600;
+  color: #475569;
+}
+
+.print-subject {
+  border: 1px solid #cbd5e1;
+  border-top: none;
+  padding: 6px 12px;
+  font-size: 10pt;
+  background-color: #f8fafc;
+  margin-top: -8px;
+  margin-bottom: 12px;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  margin-bottom: 14px;
+}
+
+.print-table th {
+  background-color: #142e60 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 10pt;
+  padding: 8px 10px;
+  border: 1px solid #142e60;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-table td {
+  padding: 4px 10px;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  vertical-align: middle;
+}
+
+.print-table tr.row-comp-header td {
+  background-color: #f8fafc !important;
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: #0f172a;
+  border-top: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 6px 10px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-table tr.row-spec td {
+  font-size: 8.5pt;
+  color: #475569;
+  padding: 3px 10px 4px 16px;
+  background-color: #ffffff;
+}
+
+.print-table tr.row-item td {
+  padding: 3px 10px 3px 16px;
+  font-size: 9.5pt;
+}
+
+.print-table tr.row-subtotal td {
+  background-color: #f1f5f9 !important;
+  font-weight: 700;
+  border-top: 1px solid #64748b;
+  border-bottom: 1px solid #64748b;
+  padding: 5px 10px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-table tr.row-section-header td {
+  background-color: #f8fafc !important;
+  font-weight: 700;
+  border-top: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 6px 10px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-table tr.row-summary-divider td {
+  border-top: 1px solid #475569;
+  padding-top: 6px;
+}
+
+.print-table tr.row-final-total td {
+  background-color: #d9ead3 !important;
+  font-size: 11pt;
+  font-weight: 700;
+  color: #142e60;
+  border: 1.5px solid #142e60 !important;
+  padding: 8px 10px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-footer-banner {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.print-footer-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 @media print, (print) {
   @page {
     size: A4 portrait;
-    margin: 12mm 10mm;
+    margin: 10mm;
+    @bottom-left {
+      content: "NSP Engineering Products";
+      font-size: 8pt;
+      font-family: Arial, sans-serif;
+      color: #64748b;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 8pt;
+      font-family: Arial, sans-serif;
+      color: #64748b;
+    }
   }
 
   body {
@@ -657,131 +834,69 @@ body {
     margin: 0 !important;
   }
 
-  /* Hide interactive controls */
-  .header-actions,
-  .btn,
-  .notification-banner,
+  .app-header,
+  .calc-section,
   .sticky-footer-bar,
-  .action-col,
-  .btn-group-actions,
-  button,
+  .header-actions,
+  .notification-banner,
+  .print-preview-bar,
   .no-print {
     display: none !important;
   }
 
-  .app-header {
-    border: none !important;
-    border-bottom: 2pt solid #1e3a8a !important;
-    padding: 0 0 8pt 0 !important;
-    margin-bottom: 12pt !important;
+  .dedicated-print-quotation {
+    display: block !important;
+    width: 100% !important;
   }
 
-  .brand-block h1 {
-    font-size: 16pt !important;
-    color: #1e3a8a !important;
+  .print-table {
+    page-break-inside: auto;
   }
 
-  .calc-section {
-    border: 1pt solid #cbd5e1 !important;
-    margin-bottom: 10pt !important;
+  .print-table thead {
+    display: table-header-group;
+  }
+
+  .print-table tr.row-comp-header {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  .print-table tr.row-subtotal {
+    page-break-after: auto;
+  }
+
+  .print-table tr.row-final-total {
     page-break-inside: avoid;
+    break-inside: avoid;
   }
 
-  .section-header {
-    background-color: #f1f5f9 !important;
-    border-bottom: 1pt solid #cbd5e1 !important;
-    padding: 4pt 8pt !important;
-  }
-
-  .section-title {
-    font-size: 10pt !important;
-    color: #1e3a8a !important;
-  }
-
-  .section-body {
-    padding: 6pt 8pt !important;
-  }
-
-  .sheet-table th, .sheet-table td {
-    padding: 3pt 5pt !important;
-    font-size: 8.5pt !important;
-    border: 0.5pt solid #94a3b8 !important;
-  }
-
-  .sheet-table th {
-    background-color: #f1f5f9 !important;
-    color: #000000 !important;
-  }
-
-  input, select, textarea {
-    border: none !important;
-    background: transparent !important;
-    padding: 0 !important;
-    appearance: none !important;
-    -webkit-appearance: none !important;
-    font-size: 8.5pt !important;
-    color: #000000 !important;
-  }
-
-  .form-control, .form-select {
-    box-shadow: none !important;
-  }
-
-  .summary-final {
-    background-color: #f8fafc !important;
-    border-top: 1.5pt solid #1e3a8a !important;
-    border-bottom: 1.5pt solid #1e3a8a !important;
-  }
-
-  .summary-final td {
-    color: #1e3a8a !important;
-    font-size: 12pt !important;
-  }
-
-  /* Print signature block */
-  .print-signatures {
-    display: flex !important;
-    justify-content: space-between;
-    margin-top: 25pt;
-    padding-top: 10pt;
-    border-top: 1pt dashed #cbd5e1;
+  .print-footer-banner {
     page-break-inside: avoid;
-  }
-
-  .signature-box {
-    width: 200px;
-    text-align: center;
-    font-size: 9pt;
-  }
-
-  .signature-line {
-    border-top: 1pt solid #000000;
-    margin-top: 40px;
-    padding-top: 4px;
-    font-weight: 600;
+    break-inside: avoid;
   }
 }
 
 /* On-screen Print Preview Emulation Mode */
 body.emulate-print {
-  background-color: #e2e8f0 !important;
+  background-color: #cbd5e1 !important;
   color: #000000 !important;
 }
 
 body.emulate-print .app-container {
-  max-width: 900px !important;
+  max-width: 850px !important;
   background-color: #ffffff !important;
-  padding: 30px !important;
+  padding: 24px 30px !important;
   margin: 20px auto !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  border: 1px solid #cbd5e1;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  border: 1px solid #94a3b8;
 }
 
+body.emulate-print .app-header,
+body.emulate-print .calc-section,
+body.emulate-print .sticky-footer-bar,
 body.emulate-print .header-actions,
 body.emulate-print .notification-banner,
-body.emulate-print .sticky-footer-bar,
-body.emulate-print .action-col,
-body.emulate-print .btn-group-actions,
 body.emulate-print .no-print {
   display: none !important;
 }
@@ -790,46 +905,6 @@ body.emulate-print .print-preview-bar {
   display: flex !important;
 }
 
-body.emulate-print .app-header {
-  border: none !important;
-  border-bottom: 2px solid #1e3a8a !important;
-  padding: 0 0 10px 0 !important;
-  margin-bottom: 14px !important;
-}
-
-body.emulate-print .calc-section {
-  border: 1px solid #cbd5e1 !important;
-  margin-bottom: 12px !important;
-}
-
-body.emulate-print input, 
-body.emulate-print select, 
-body.emulate-print textarea {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  pointer-events: none;
-}
-
-body.emulate-print .print-signatures {
-  display: flex !important;
-  justify-content: space-between;
-  margin-top: 30px;
-  padding-top: 15px;
-  border-top: 1px dashed #cbd5e1;
-}
-
-body.emulate-print .signature-box {
-  width: 200px;
-  text-align: center;
-  font-size: 11px;
-}
-
-body.emulate-print .signature-line {
-  border-top: 1px solid #000000;
-  margin-top: 40px;
-  padding-top: 4px;
-  font-weight: 600;
+body.emulate-print .dedicated-print-quotation {
+  display: block !important;
 }

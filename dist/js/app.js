@@ -22,8 +22,11 @@
             productName: '',
             productCode: '',
             customerName: '',
+            customerAddress: '',
+            kindAttention: '',
             referenceNumber: '',
             date: new Date().toISOString().split('T')[0],
+            hsnCode: '',
             description: ''
         },
         materials: [],
@@ -50,8 +53,11 @@
         jobProductName: document.getElementById('jobProductName'),
         jobProductCode: document.getElementById('jobProductCode'),
         jobCustomerName: document.getElementById('jobCustomerName'),
+        jobCustomerAddress: document.getElementById('jobCustomerAddress'),
+        jobKindAttention: document.getElementById('jobKindAttention'),
         jobReferenceNumber: document.getElementById('jobReferenceNumber'),
         jobDate: document.getElementById('jobDate'),
+        jobHsnCode: document.getElementById('jobHsnCode'),
         jobDescription: document.getElementById('jobDescription'),
 
         // Tables
@@ -496,8 +502,11 @@
         state.jobInfo.productName = elements.jobProductName.value;
         state.jobInfo.productCode = elements.jobProductCode.value;
         state.jobInfo.customerName = elements.jobCustomerName.value;
+        state.jobInfo.customerAddress = elements.jobCustomerAddress ? elements.jobCustomerAddress.value : '';
+        state.jobInfo.kindAttention = elements.jobKindAttention ? elements.jobKindAttention.value : '';
         state.jobInfo.referenceNumber = elements.jobReferenceNumber.value;
         state.jobInfo.date = elements.jobDate.value;
+        state.jobInfo.hsnCode = elements.jobHsnCode ? elements.jobHsnCode.value : '';
         state.jobInfo.description = elements.jobDescription.value;
 
         state.pricing.pricingMethod = elements.pricingMethodMargin.checked ? 'MARGIN' : 'MARKUP';
@@ -648,10 +657,235 @@
         elements.stickyManufacturingCost.textContent = formatCurrency(batchResult.totalManufacturingCost);
         elements.stickyFinalAmount.textContent = formatCurrency(com.finalAmount);
 
+        // 6. Render Dedicated 4-Column Print Quotation Document
+        renderDedicatedPrintQuotation(batchResult);
+
         // Trigger autosave if not completely blank
         if (state.autoSaveEnabled) {
             saveDraftToLocalStorage();
         }
+    }
+
+    /**
+     * Render the dedicated executive 4-column quotation layout for Print and Print Preview
+     */
+    function renderDedicatedPrintQuotation(batch) {
+        const container = document.getElementById('dedicatedPrintQuotation');
+        if (!container) return;
+
+        const custName = state.jobInfo.customerName || 'Customer';
+        const custAddr = state.jobInfo.customerAddress || '';
+        const kindAttn = state.jobInfo.kindAttention ? `Kind Attn: ${state.jobInfo.kindAttention}` : '';
+        const quoteNo = state.jobInfo.referenceNumber || 'NSP-QUO-001';
+        const quoteDate = (typeof NspExcelQuotation !== 'undefined' && NspExcelQuotation.formatDisplayDate)
+            ? (NspExcelQuotation.formatDisplayDate(state.jobInfo.date) || NspExcelQuotation.formatDisplayDate(new Date().toISOString().split('T')[0]))
+            : (state.jobInfo.date || '');
+        const hsn = state.jobInfo.hsnCode || '';
+        const prodName = state.jobInfo.productName || '';
+
+        let html = `
+        <div class="print-doc">
+          <div class="print-header-banner">
+            <img src="./assets/nsp-letterhead.png" alt="NSP Engineering Products" class="print-letterhead-img">
+          </div>
+          <div class="print-title">QUOTATION</div>
+          <div class="print-meta-grid">
+            <div class="print-meta-left">
+              <div class="print-meta-to">To: <strong>${escapeHtml(custName)}</strong></div>
+              <div class="print-meta-address">${escapeHtml(custAddr)}</div>
+              ${kindAttn ? `<div class="print-meta-attn"><strong>${escapeHtml(kindAttn)}</strong></div>` : ''}
+            </div>
+            <div class="print-meta-right">
+              <div><span class="meta-lbl">Quotation No.:</span> <strong>${escapeHtml(quoteNo)}</strong></div>
+              <div><span class="meta-lbl">Date:</span> ${escapeHtml(quoteDate)}</div>
+              ${hsn ? `<div><span class="meta-lbl">HSN Code:</span> ${escapeHtml(hsn)}</div>` : ''}
+            </div>
+          </div>
+          ${prodName ? `<div class="print-subject"><strong>Subject:</strong> Quotation for ${escapeHtml(prodName)}${state.jobInfo.description ? ' — ' + escapeHtml(state.jobInfo.description) : ''}</div>` : ''}
+
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th style="width: 50%; text-align: left;">DESCRIPTION</th>
+                <th style="width: 17%; text-align: right;">UNIT PRICE (Rs.)</th>
+                <th style="width: 13%; text-align: center;">QTY</th>
+                <th style="width: 20%; text-align: right;">TOTAL (Rs.)</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        // Components
+        batch.materials.forEach((mat, idx) => {
+            const itemNum = idx + 1;
+            const compName = mat.componentName || `Component ${itemNum}`;
+            const dimsStr = (typeof NspExcelQuotation !== 'undefined' && NspExcelQuotation.formatShapeDimensions)
+                ? NspExcelQuotation.formatShapeDimensions(mat)
+                : Object.entries(mat.dimensions || {}).map(([k, v]) => `${k}:${v}`).join('x');
+            const compSubtotal = batch.componentBreakdowns[mat.componentName]
+                ? batch.componentBreakdowns[mat.componentName].subtotal
+                : (mat.calc.materialCost + (batch.operations.filter(o => (o.componentName || '').trim().toLowerCase() === compName.trim().toLowerCase()).reduce((s, o) => s + o.calc.cost, 0)));
+
+            const matQty = mat.quantity || 1;
+            const totalMatCost = mat.calc.materialCost;
+            const unitMatPrice = totalMatCost / matQty;
+
+            let specHtml = `Size: ${escapeHtml(dimsStr)} &nbsp;|&nbsp; Material: ${escapeHtml(mat.materialName || 'Steel')}`;
+            if (matQty > 1) {
+                specHtml += ` &nbsp;|&nbsp; Unit Wt: ${mat.calc.unitWeightKg.toFixed(3)} kg/pc &nbsp;|&nbsp; Total Wt: ${mat.calc.totalExactWeightKg.toFixed(3)} kg (${matQty} pcs)`;
+            } else {
+                specHtml += ` &nbsp;|&nbsp; Exact Wt: ${mat.calc.totalExactWeightKg.toFixed(3)} kg`;
+            }
+            specHtml += ` &nbsp;|&nbsp; Chargeable Wt: ${mat.calc.chargeableWeightKg.toFixed(3)} kg &nbsp;|&nbsp; Rate: Rs. ${(mat.pricePerKg || 0).toFixed(2)}/kg`;
+
+            html += `
+              <tr class="row-comp-header">
+                <td colspan="4"><strong>${itemNum}. ${escapeHtml(compName)}</strong></td>
+              </tr>
+              <tr class="row-spec">
+                <td colspan="4" class="spec-text">
+                  ${specHtml}
+                </td>
+              </tr>
+              <tr class="row-item">
+                <td class="item-name">Raw Material (${mat.calc.chargeableWeightKg.toFixed(3)} kg @ Rs. ${(mat.pricePerKg || 0).toFixed(2)}/kg)</td>
+                <td class="text-end">${formatCurrency(unitMatPrice)}</td>
+                <td class="text-center">${matQty}</td>
+                <td class="text-end">${formatCurrency(totalMatCost)}</td>
+              </tr>
+            `;
+
+            const compOps = batch.operations.filter(o => (o.componentName || '').trim().toLowerCase() === compName.trim().toLowerCase());
+            compOps.forEach(op => {
+                const isPerPiece = op.scope === 'PER_PIECE';
+                const opQty = isPerPiece ? matQty : 1;
+                const totalOpCost = op.calc.cost;
+                const unitOpPrice = isPerPiece ? (totalOpCost / opQty) : totalOpCost;
+
+                let opDescHtml = '';
+                if (isPerPiece) {
+                    if (op.method === 'HOURLY') {
+                        const detail = `${op.hours} hrs @ Rs. ${op.rate}/hr/pc`;
+                        opDescHtml = (op.operationName.length + detail.length > 34)
+                            ? `${escapeHtml(op.operationName)}<br><span style="padding-left:12px;font-size:0.9em;color:#475569;">(${escapeHtml(detail)})</span>`
+                            : `${escapeHtml(op.operationName)} (${escapeHtml(detail)})`;
+                    } else {
+                        opDescHtml = `${escapeHtml(op.operationName)} <span style="font-size:0.9em;color:#475569;">(Per piece)</span>`;
+                    }
+                } else {
+                    if (op.method === 'HOURLY') {
+                        const detail = `Batch: ${op.hours} hrs x Rs. ${op.rate}/hr`;
+                        opDescHtml = (op.operationName.length + detail.length > 34)
+                            ? `${escapeHtml(op.operationName)}<br><span style="padding-left:12px;font-size:0.9em;color:#475569;">${escapeHtml(detail)}</span>`
+                            : `${escapeHtml(op.operationName)} [${escapeHtml(detail)}]`;
+                    } else {
+                        opDescHtml = `${escapeHtml(op.operationName)} <span style="font-size:0.9em;color:#475569;">[Batch charge]</span>`;
+                    }
+                }
+
+                html += `
+                  <tr class="row-item">
+                    <td class="item-name">${opDescHtml}</td>
+                    <td class="text-end">${formatCurrency(unitOpPrice)}</td>
+                    <td class="text-center">${opQty}</td>
+                    <td class="text-end">${formatCurrency(totalOpCost)}</td>
+                  </tr>
+                `;
+            });
+
+            html += `
+              <tr class="row-subtotal">
+                <td colspan="3"><strong>Subtotal — ${escapeHtml(compName)}</strong></td>
+                <td class="text-end"><strong>${formatCurrency(compSubtotal)}</strong></td>
+              </tr>
+            `;
+        });
+
+        // Accessories
+        if (batch.accessories && batch.accessories.length > 0) {
+            html += `
+              <tr class="row-section-header">
+                <td colspan="4"><strong>ACCESSORIES &amp; BOUGHT-OUT ITEMS</strong></td>
+              </tr>
+            `;
+            batch.accessories.forEach(acc => {
+                const isFixed = !!acc.isFixedAmount;
+                const accQty = isFixed ? 1 : (acc.quantity || 1);
+                const totalAccCost = acc.calc.amount;
+                const unitAccPrice = isFixed ? totalAccCost : (acc.unitPrice || 0);
+                const accDesc = isFixed ? `${acc.description} [Lump sum]` : acc.description;
+
+                html += `
+                  <tr class="row-item">
+                    <td class="item-name">${escapeHtml(accDesc)}</td>
+                    <td class="text-end">${formatCurrency(unitAccPrice)}</td>
+                    <td class="text-center">${accQty}</td>
+                    <td class="text-end">${formatCurrency(totalAccCost)}</td>
+                  </tr>
+                `;
+            });
+            html += `
+              <tr class="row-subtotal">
+                <td colspan="3"><strong>Subtotal — Accessories &amp; Bought-outs</strong></td>
+                <td class="text-end"><strong>${formatCurrency(batch.totalAccessoriesCost)}</strong></td>
+              </tr>
+            `;
+        }
+
+        // Commercial Summary
+        const pricingName = batch.commercial.pricingMethod === 'MARGIN' ? 'Profit Margin' : 'Cost Markup';
+        html += `
+              <tr class="row-summary-divider">
+                <td colspan="3" class="text-end"><strong>Total Manufacturing Cost:</strong></td>
+                <td class="text-end"><strong>${formatCurrency(batch.totalManufacturingCost)}</strong></td>
+              </tr>
+              <tr>
+                <td colspan="3" class="text-end">${pricingName} (${batch.commercial.percentage}%):</td>
+                <td class="text-end">${formatCurrency(batch.commercial.profitAmount)}</td>
+              </tr>
+              <tr>
+                <td colspan="3" class="text-end"><strong>Selling Price (Pre-Discount):</strong></td>
+                <td class="text-end"><strong>${formatCurrency(batch.commercial.sellingPriceBeforeDiscount)}</strong></td>
+              </tr>
+        `;
+
+        if (batch.commercial.discountAmount > 0) {
+            html += `
+              <tr>
+                <td colspan="3" class="text-end text-danger">Discount (${batch.commercial.discountType === 'PERCENT' ? batch.commercial.discountValue + '%' : 'Flat'}):</td>
+                <td class="text-end text-danger">-${formatCurrency(batch.commercial.discountAmount)}</td>
+              </tr>
+              <tr>
+                <td colspan="3" class="text-end"><strong>Subtotal After Discount:</strong></td>
+                <td class="text-end"><strong>${formatCurrency(batch.commercial.sellingPriceAfterDiscount)}</strong></td>
+              </tr>
+            `;
+        }
+
+        if (batch.commercial.gstRate > 0) {
+            html += `
+              <tr>
+                <td colspan="3" class="text-end">GST Tax (${batch.commercial.gstRate}%):</td>
+                <td class="text-end">${formatCurrency(batch.commercial.gstAmount)}</td>
+              </tr>
+            `;
+        }
+
+        html += `
+              <tr class="row-final-total">
+                <td colspan="3" class="text-end"><strong>FINAL QUOTE TOTAL (INR):</strong></td>
+                <td class="text-end"><strong>${formatCurrency(batch.commercial.finalAmount)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="print-footer-banner">
+            <img src="./assets/nsp-footer.png" alt="NSP Engineering Products" class="print-footer-img">
+          </div>
+        </div>
+        `;
+
+        container.innerHTML = html;
     }
 
     /**
@@ -785,8 +1019,11 @@
             elements.jobProductName.value = state.jobInfo.productName || '';
             elements.jobProductCode.value = state.jobInfo.productCode || '';
             elements.jobCustomerName.value = state.jobInfo.customerName || '';
+            if (elements.jobCustomerAddress) elements.jobCustomerAddress.value = state.jobInfo.customerAddress || '';
+            if (elements.jobKindAttention) elements.jobKindAttention.value = state.jobInfo.kindAttention || '';
             elements.jobReferenceNumber.value = state.jobInfo.referenceNumber || '';
             elements.jobDate.value = state.jobInfo.date || new Date().toISOString().split('T')[0];
+            if (elements.jobHsnCode) elements.jobHsnCode.value = state.jobInfo.hsnCode || '';
             elements.jobDescription.value = state.jobInfo.description || '';
         }
 
@@ -1257,14 +1494,11 @@
     }
 
     /**
-     * Excel (.xlsx) Export using bundled SheetJS
+     * Excel (.xlsx) Export
+     * Generates official company quotation matching Quotation(1).xlsx using ExcelJS.
+     * Falls back to SheetJS if ExcelJS is unavailable.
      */
-    function exportToExcel() {
-        if (typeof XLSX === 'undefined') {
-            alert('Excel export library is loading or unavailable.');
-            return;
-        }
-
+    async function exportToExcel() {
         syncStateFromInputs();
         const batch = Core.calculateEntireBatch({
             materials: state.materials,
@@ -1272,6 +1506,27 @@
             accessories: state.accessories,
             pricing: state.pricing
         });
+
+        if (batch.hasInvalidRows) {
+            alert('Cannot export calculation with incomplete or invalid rows. Please resolve all validation errors.');
+            return;
+        }
+
+        // 1. Primary: Official Company Quotation using ExcelJS
+        if (typeof NspExcelQuotation !== 'undefined' && typeof ExcelJS !== 'undefined') {
+            try {
+                await NspExcelQuotation.downloadQuotationExcel(state, batch);
+                return;
+            } catch (err) {
+                console.error('Error generating official quotation via ExcelJS, falling back to basic workbook:', err);
+            }
+        }
+
+        // 2. Fallback: SheetJS multi-sheet raw calculation export
+        if (typeof XLSX === 'undefined') {
+            alert('Excel export library is loading or unavailable.');
+            return;
+        }
 
         const wb = XLSX.utils.book_new();
 
@@ -1442,8 +1697,11 @@
             productName: sanitizeString(rawJob.productName),
             productCode: sanitizeString(rawJob.productCode, 50),
             customerName: sanitizeString(rawJob.customerName),
+            customerAddress: sanitizeString(rawJob.customerAddress, 200),
+            kindAttention: sanitizeString(rawJob.kindAttention, 100),
             referenceNumber: sanitizeString(rawJob.referenceNumber, 50),
             date: sanitizeString(rawJob.date, 20) || new Date().toISOString().split('T')[0],
+            hsnCode: sanitizeString(rawJob.hsnCode, 20),
             description: sanitizeString(rawJob.description, 500)
         };
 
@@ -1578,8 +1836,11 @@
             productName: '',
             productCode: '',
             customerName: '',
+            customerAddress: '',
+            kindAttention: '',
             referenceNumber: '',
             date: new Date().toISOString().split('T')[0],
+            hsnCode: '',
             description: ''
         };
 
@@ -1662,7 +1923,8 @@
         elements.gstRateInput.addEventListener('input', recalculate);
 
         [elements.jobProductName, elements.jobProductCode, elements.jobCustomerName,
-         elements.jobReferenceNumber, elements.jobDate, elements.jobDescription].forEach(el => {
+         elements.jobCustomerAddress, elements.jobKindAttention,
+         elements.jobReferenceNumber, elements.jobDate, elements.jobHsnCode, elements.jobDescription].filter(Boolean).forEach(el => {
             el.addEventListener('input', recalculate);
         });
 

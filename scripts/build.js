@@ -16,7 +16,8 @@ const dirs = [
     distDir,
     path.join(distDir, 'css'),
     path.join(distDir, 'js'),
-    path.join(distDir, 'lib')
+    path.join(distDir, 'lib'),
+    path.join(distDir, 'assets')
 ];
 
 dirs.forEach(d => {
@@ -30,8 +31,13 @@ const filesToCopy = [
     { src: 'index.html', dst: 'index.html' },
     { src: 'css/styles.css', dst: 'css/styles.css' },
     { src: 'js/calculator-core.js', dst: 'js/calculator-core.js' },
+    { src: 'js/company-assets.js', dst: 'js/company-assets.js' },
+    { src: 'js/excel-quotation.js', dst: 'js/excel-quotation.js' },
     { src: 'js/app.js', dst: 'js/app.js' },
     { src: 'lib/xlsx.full.min.js', dst: 'lib/xlsx.full.min.js' },
+    { src: 'lib/exceljs.min.js', dst: 'lib/exceljs.min.js' },
+    { src: 'assets/nsp-letterhead.png', dst: 'assets/nsp-letterhead.png' },
+    { src: 'assets/nsp-footer.png', dst: 'assets/nsp-footer.png' },
     { src: 'vercel.json', dst: 'vercel.json' },
     { src: 'render.yaml', dst: 'render.yaml' }
 ];

@@ -18,7 +18,20 @@ screenshots/
 audit_screenshots/
 tests/
 
+# Allow official company branding letterhead banners
+!assets/nsp-letterhead.png
+!assets/nsp-footer.png
+!dist/assets/nsp-letterhead.png
+!dist/assets/nsp-footer.png
+
 # Dependencies / caches if any
 node_modules/
 .pytest_cache/
 __pycache__/
+
+# Local verification & helper scripts
+scripts/generate_assets_js.js
+scripts/generate_sample_quotations.js
+scripts/render_excel_visuals.ps1
+scripts/test_excel_quotation.js
+scripts/verify_visuals.py
