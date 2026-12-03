@@ -2037,8 +2037,43 @@
             elements.btnCalculateAllBottom.addEventListener('click', handleCalculateAllInPlace);
         }
 
+        function hasExistingCalculationData() {
+            syncStateFromInputs();
+            const j = state.jobInfo;
+            const hasJobText = Boolean(
+                (j.productName && j.productName.trim()) ||
+                (j.productCode && j.productCode.trim()) ||
+                (j.customerName && j.customerName.trim()) ||
+                (j.customerAddress && j.customerAddress.trim()) ||
+                (j.kindAttention && j.kindAttention.trim()) ||
+                (j.referenceNumber && j.referenceNumber.trim()) ||
+                (j.hsnCode && j.hsnCode.trim()) ||
+                (j.description && j.description.trim())
+            );
+            const hasMatData = state.materials.some(m =>
+                Boolean((m.componentName && m.componentName.trim()) ||
+                (m.pricePerKg !== null && m.pricePerKg !== undefined && m.pricePerKg !== '') ||
+                (m.dimensions && Object.values(m.dimensions).some(v => v !== null && v !== undefined && v !== '')))
+            );
+            const hasOpData = state.operations.some(o =>
+                Boolean((o.rate !== null && o.rate !== undefined && o.rate !== '') ||
+                (o.hours !== null && o.hours !== undefined && o.hours !== ''))
+            );
+            const hasAccData = state.accessories.some(a =>
+                Boolean((a.description && a.description.trim()) ||
+                (a.unitPrice !== null && a.unitPrice !== undefined && a.unitPrice !== '') ||
+                (a.totalAmount !== null && a.totalAmount !== undefined && a.totalAmount !== ''))
+            );
+            return hasJobText || hasMatData || hasOpData || hasAccData;
+        }
+
         // Load Fictional Demonstration Sample
         elements.btnLoadDemoSample.addEventListener('click', function () {
+            if (hasExistingCalculationData()) {
+                if (!confirm('Replace your current calculation with the demonstration dataset? Unsaved changes will be lost.')) {
+                    return;
+                }
+            }
             const demoData = Core.getDemonstrationTestData();
             loadStateData(demoData);
             if (elements.draftRecoveryBanner) {

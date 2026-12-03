@@ -656,76 +656,73 @@
 
     /**
      * Fictional Demonstration Dataset
-     * Contains generic demonstration engineering items.
-     * Contains no proprietary company quotation data or customer information.
+     * Mirrors the 100 Ton Press Mould Plate Set structure with fictional
+     * customer details and fictional public rates (no proprietary pricing).
      */
     function getDemonstrationTestData() {
         return {
             jobInfo: {
-                productName: 'Sample Fixture Base Assembly',
-                productCode: 'DEMO-FIX-01',
-                customerName: 'Precision Engineering Works',
-                customerAddress: 'Plot 12, Industrial Estate, Ambattur, Chennai',
-                kindAttention: 'Purchase Manager',
-                referenceNumber: 'DEMO-QUO-2026-01',
+                productName: '100 Ton Press Mould Plate Set',
+                productCode: '14062',
+                customerName: 'Apex Precision Moulds Pvt. Ltd.',
+                customerAddress: 'Plot 24, SIPCOT Industrial Estate, Chennai',
+                kindAttention: 'Engineering Manager',
+                referenceNumber: 'DEMO-NSP-2026-01',
                 hsnCode: '',
                 date: new Date().toISOString().split('T')[0],
-                description: 'Demonstration fixture calculation with machined base plate and structural tube.'
+                description: 'Ø50 Bore | 36 Cavity | 2RT | With Guide Pin & Bush'
             },
             materials: [
                 {
                     id: 'demo_mat_1',
-                    componentName: 'Base Plate',
-                    materialName: 'Mild Steel',
+                    componentName: 'Bottom Plate',
+                    materialName: 'C45',
                     densityKgM3: 7850,
                     shape: 'Flat Plate',
-                    dimensions: { length: 300, width: 200, thickness: 20 },
+                    dimensions: { length: 430, width: 400, thickness: 25 },
                     quantity: 1,
-                    pricePerKg: 85,
-                    weightPolicy: 'exact'
+                    pricePerKg: 105,
+                    weightPolicy: 'nearest_kg'
                 },
                 {
                     id: 'demo_mat_2',
-                    componentName: 'Support Column',
-                    materialName: 'Mild Steel',
+                    componentName: 'Top Plate',
+                    materialName: 'C45',
                     densityKgM3: 7850,
-                    shape: 'Square Hollow Section',
-                    dimensions: { outer_width: 80, wall_thickness: 4, length: 400 },
-                    quantity: 2,
-                    pricePerKg: 90,
+                    shape: 'Flat Plate',
+                    dimensions: { length: 430, width: 400, thickness: 16 },
+                    quantity: 1,
+                    pricePerKg: 105,
                     weightPolicy: 'nearest_kg'
                 }
             ],
             operations: [
-                { id: 'demo_op_1', componentName: 'Base Plate', operationName: 'Gas Cutting', method: 'FIXED', scope: 'BATCH', rate: 250 },
-                { id: 'demo_op_2', componentName: 'Base Plate', operationName: 'Surface Grinding', method: 'FIXED', scope: 'BATCH', rate: 800 },
-                { id: 'demo_op_3', componentName: 'Base Plate', operationName: 'VMC Machining', method: 'HOURLY', scope: 'BATCH', hours: 3, rate: 450 },
-                { id: 'demo_op_4', componentName: 'Support Column', operationName: 'Milling', method: 'FIXED', scope: 'BATCH', rate: 400 },
-                { id: 'demo_op_5', componentName: 'Support Column', operationName: 'Drilling', method: 'FIXED', scope: 'BATCH', rate: 200 }
+                { id: 'demo_op_1', componentName: 'Bottom Plate', operationName: 'Gas Cutting', method: 'FIXED', scope: 'BATCH', rate: 250 },
+                { id: 'demo_op_2', componentName: 'Bottom Plate', operationName: 'Rough Machining', method: 'FIXED', scope: 'BATCH', rate: 1000 },
+                { id: 'demo_op_3', componentName: 'Bottom Plate', operationName: 'Surface Grinding', method: 'FIXED', scope: 'BATCH', rate: 1400 },
+                { id: 'demo_op_4', componentName: 'Bottom Plate', operationName: 'VMC Machining', method: 'HOURLY', scope: 'BATCH', hours: 12, rate: 350 },
+                { id: 'demo_op_5', componentName: 'Bottom Plate', operationName: 'Chamfering Work', method: 'FIXED', scope: 'BATCH', rate: 400 },
+                { id: 'demo_op_6', componentName: 'Top Plate', operationName: 'Gas Cutting', method: 'FIXED', scope: 'BATCH', rate: 250 },
+                { id: 'demo_op_7', componentName: 'Top Plate', operationName: 'Rough Machining', method: 'FIXED', scope: 'BATCH', rate: 1000 },
+                { id: 'demo_op_8', componentName: 'Top Plate', operationName: 'Surface Grinding', method: 'FIXED', scope: 'BATCH', rate: 1400 },
+                { id: 'demo_op_9', componentName: 'Top Plate', operationName: 'VMC Machining', method: 'HOURLY', scope: 'BATCH', hours: 10, rate: 350 },
+                { id: 'demo_op_10', componentName: 'Top Plate', operationName: 'Chamfering Work', method: 'FIXED', scope: 'BATCH', rate: 400 }
             ],
             accessories: [
                 {
                     id: 'demo_acc_1',
-                    description: 'M12 High-Tensile Fasteners',
-                    quantity: 12,
-                    unitPrice: 25,
+                    description: 'Guide Pin & Bush',
+                    quantity: 4,
+                    unitPrice: 300,
                     isFixedAmount: false
-                },
-                {
-                    id: 'demo_acc_2',
-                    description: 'Surface Powder Coating',
-                    quantity: 1,
-                    unitPrice: 1200,
-                    isFixedAmount: true,
-                    totalAmount: 1200
                 }
             ],
             pricing: {
-                pricingMethod: 'MARGIN',
-                marginOrMarkupPercentage: 15,
+                pricingMethod: 'MARKUP',
+                marginOrMarkupPercentage: 18,
                 discountType: 'AMOUNT',
                 discountValue: 0,
-                gstRate: 18
+                gstRate: null
             }
         };
     }
