@@ -5,16 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NSP CostCalc - Material & Manufacturing Cost Calculator</title>
   <meta name="description" content="Industrial material and manufacturing cost calculator for NSP Engineering Products. Accurate geometric calculations, operation pricing, accessories, and instant quotation generation.">
-  <link rel="stylesheet" href="./css/styles.css?v=1.1.0">
+  <link rel="stylesheet" href="./css/styles.css?v=1.1.1">
 </head>
 <body>
 
   <div class="app-container">
 
     <!-- On-screen Print Preview Banner -->
-    <div class="print-preview-bar d-none" id="printPreviewBar" style="background-color: #1e3a8a; color: #ffffff; padding: 8px 16px; margin-bottom: 14px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
-      <span><strong>A4 Quotation Print Preview</strong> — Shows clean printable layout with hidden interface buttons.</span>
-      <button type="button" class="btn btn-sm" id="btnClosePrintPreview" style="background: #ffffff; color: #1e3a8a; font-weight: 600;">Exit Preview</button>
+    <div class="print-preview-bar d-none" id="printPreviewBar" style="background-color: #1e3a8a; color: #ffffff; padding: 8px 16px; margin-bottom: 14px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <div>
+        <div><strong>A4 Quotation Print Preview</strong> — Shows clean printable layout with hidden interface buttons.</div>
+        <div style="font-size: 11px; opacity: 0.9; margin-top: 2px;">Print Tip: In Chrome/Edge Print dialog, uncheck <strong>Headers and footers</strong> (under More settings) to hide browser date &amp; page title.</div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button type="button" class="btn btn-sm" id="btnPrintFromPreview" style="background: #dbeafe; color: #1e3a8a; font-weight: 600;">Print / Save PDF</button>
+        <button type="button" class="btn btn-sm" id="btnClosePrintPreview" style="background: #ffffff; color: #1e3a8a; font-weight: 600;">Exit Preview</button>
+      </div>
     </div>
 
     <!-- Dedicated Professional 4-Column Quotation Document (Exclusively displayed during Print & Print Preview) -->
@@ -179,6 +185,20 @@
             </tbody>
           </table>
         </div>
+        <div class="table-bottom-actions no-print">
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddMaterialRowBottom">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Add Row
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnDuplicateLastMaterialRow">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Duplicate Last Row
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCalculateAllBottom">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            Calculate All
+          </button>
+        </div>
       </div>
     </section>
 
@@ -267,6 +287,16 @@
         <div class="component-subtotals-bar" id="componentSubtotalsContainer">
           <!-- Filled dynamically -->
         </div>
+        <div class="table-bottom-actions no-print">
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddOperationRowBottom">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Add Operation
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnDuplicateLastOperationRow">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Duplicate Last Operation
+          </button>
+        </div>
       </div>
     </section>
 
@@ -305,6 +335,12 @@
               </tr>
             </tfoot>
           </table>
+        </div>
+        <div class="table-bottom-actions no-print">
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddAccessoryRowBottom">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Add Expense
+          </button>
         </div>
       </div>
     </section>
@@ -421,7 +457,7 @@
                     <span class="dim-unit text-muted" style="margin-left: 4px;">(Added after discount)</span>
                   </td>
                   <td style="width: 130px;">
-                    <input type="number" step="any" min="0" class="form-control form-control-mono text-end" id="gstRateInput" value="0" placeholder="e.g. 18">
+                    <input type="number" step="any" min="0" class="form-control form-control-mono text-end" id="gstRateInput" value="" placeholder="e.g. 18 (blank = Excl.)">
                   </td>
                 </tr>
                 <tr>
@@ -458,8 +494,9 @@
         <span class="sticky-stat-val" id="stickyFinalAmount" style="color: #1e3a8a;">₹0.00</span>
       </div>
     </div>
-    <div>
-      <button type="button" class="btn btn-primary" onclick="window.print()">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span class="print-hint-inline" style="font-size: 11px; color: #475569;">PDF Tip: Disable <em>Headers &amp; footers</em> in print dialog</span>
+      <button type="button" class="btn btn-primary" id="btnStickyPrint">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
         Print / PDF
       </button>
@@ -467,11 +504,11 @@
   </div>
 
   <!-- Bundled Local Libraries & Application Scripts -->
-  <script src="./lib/xlsx.full.min.js?v=1.1.0"></script>
-  <script src="./lib/exceljs.min.js?v=1.1.0"></script>
-  <script src="./js/company-assets.js?v=1.1.0"></script>
-  <script src="./js/calculator-core.js?v=1.1.0"></script>
-  <script src="./js/excel-quotation.js?v=1.1.0"></script>
-  <script src="./js/app.js?v=1.1.0"></script>
+  <script src="./lib/xlsx.full.min.js?v=1.1.1"></script>
+  <script src="./lib/exceljs.min.js?v=1.1.1"></script>
+  <script src="./js/company-assets.js?v=1.1.1"></script>
+  <script src="./js/calculator-core.js?v=1.1.1"></script>
+  <script src="./js/excel-quotation.js?v=1.1.1"></script>
+  <script src="./js/app.js?v=1.1.1"></script>
 </body>
 </html>

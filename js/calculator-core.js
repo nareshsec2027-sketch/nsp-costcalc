@@ -730,6 +730,295 @@
         };
     }
 
+    /**
+     * Normalize Kind Attention field by stripping repeated prefixes
+     */
+    function normalizeKindAttention(raw) {
+        if (!raw) return '';
+        let s = String(raw).trim();
+        // Strip repeated prefixes like "Kind Attn to :", "Kind Attn:", "Attn:", "Kind Attention:"
+        s = s.replace(/^(?:(?:kind\s*)?attn(?:\s*to)?|kind\s*attention)\s*[:\-]*\s*/i, '');
+        // Repeat once in case of nested prefixes like "Kind Attn: Kind Attn to :Mr. X"
+        s = s.replace(/^(?:(?:kind\s*)?attn(?:\s*to)?|kind\s*attention)\s*[:\-]*\s*/i, '');
+        return s.trim();
+    }
+
+    /**
+     * Build clean Subject line without duplicating product name
+     */
+    function buildSubjectLine(jobInfo) {
+        const info = jobInfo || {};
+        const cleanTrailing = (str) => String(str || '').replace(/[:\-\s]+$/, '').trim();
+        const prodName = cleanTrailing(info.productName);
+        const prodCode = String(info.productCode || '').trim();
+        const desc = String(info.description || '').trim();
+
+        let core = '';
+        if (prodCode && prodName) {
+            const codeLower = prodCode.toLowerCase();
+            const nameLower = prodName.toLowerCase();
+            if (codeLower.includes(nameLower)) {
+                core = prodCode;
+            } else if (nameLower.includes(codeLower)) {
+                core = prodName;
+            } else {
+                core = `${prodCode} — ${prodName}`;
+            }
+        } else {
+            core = prodName || prodCode || '';
+        }
+
+        if (desc) {
+            if (!core) {
+                core = desc;
+            } else if (!core.toLowerCase().includes(desc.toLowerCase())) {
+                core = `${core} — ${desc}`;
+            }
+        }
+
+        return core ? `Quotation for ${core}` : '';
+    }
+
+    /**
+     * Format shape dimensions consistently
+     */
+    function formatShapeDimensions(mat) {
+        const d = (mat && mat.dimensions) || {};
+        switch (mat && mat.shape) {
+            case 'Flat Plate':
+            case 'Rectangular Bar':
+                return `${d.length || 0} x ${d.width || 0} x ${d.thickness || 0} mm`;
+            case 'Round Bar':
+                return `Ø${d.diameter || 0} x ${d.length || 0} mm`;
+            case 'Square Bar':
+                return `${d.width || d.side || 0} x ${d.width || d.side || 0} x ${d.length || 0} mm`;
+            case 'Circular Plate':
+                return `Ø${d.diameter || 0} x ${d.thickness || 0} mm`;
+            case 'Hollow Round Pipe':
+                return `OD Ø${d.outer_diameter || 0} x Wall ${d.wall_thickness || 0} x ${d.length || 0} mm`;
+            case 'Square Hollow Section':
+                return `${d.outer_width || 0} x ${d.outer_width || 0} x ${d.wall_thickness || 0} thk x ${d.length || 0} mm`;
+            case 'Rectangular Hollow Section':
+                return `${d.outer_width || 0} x ${d.outer_height || 0} x ${d.wall_thickness || 0} thk x ${d.length || 0} mm`;
+            default:
+                return Object.entries(d).map(([k, v]) => `${k}:${v}`).join(' x ') + ' mm';
+        }
+    }
+
+    function formatWeightCompact(kg) {
+        const num = Number(kg) || 0;
+        if (Math.abs(num - Math.round(num)) < 1e-6) {
+            return `${Math.round(num)} kg`;
+        }
+        return `${parseFloat(num.toFixed(3))} kg`;
+    }
+
+    function formatRateCompact(rate) {
+        const num = Number(rate) || 0;
+        if (Math.abs(num - Math.round(num)) < 1e-6) {
+            return `Rs. ${Math.round(num)}/kg`;
+        }
+        return `Rs. ${num.toFixed(2)}/kg`;
+    }
+
+    function formatHoursCompact(hours) {
+        const num = Number(hours) || 0;
+        if (Math.abs(num - Math.round(num)) < 1e-6) {
+            return `${Math.round(num)}`;
+        }
+        return `${parseFloat(num.toFixed(2))}`;
+    }
+
+    function formatDisplayDate(dateStr) {
+        if (!dateStr) return '';
+        if (String(dateStr).includes('-')) {
+            const parts = String(dateStr).split('-');
+            if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+        return String(dateStr);
+    }
+
+    /**
+     * Build a shared normalized quotation snapshot for both Excel and PDF exporters.
+     * Excludes completely blank unused rows, normalizes labels, and ensures
+     * identical line items, descriptions, and commercial totals across formats.
+     */
+    function buildNormalizedQuotation(state, batch) {
+        const jobInfo = (state && state.jobInfo) || {};
+        const calcBatch = batch || calculateEntireBatch(state || {});
+
+        const customerName = String(jobInfo.customerName || '').trim() || 'Customer';
+        const customerAddress = String(jobInfo.customerAddress || '').trim();
+        const kindAttention = normalizeKindAttention(jobInfo.kindAttention);
+        const quoteNo = String(jobInfo.referenceNumber || '').trim() || 'NSP-QUO-001';
+        const quoteDate = formatDisplayDate(jobInfo.date) || formatDisplayDate(new Date().toISOString().split('T')[0]);
+        const hsnCode = String(jobInfo.hsnCode || '').trim();
+        const productCode = String(jobInfo.productCode || '').trim();
+        const productName = String(jobInfo.productName || '').trim();
+        const subjectLine = buildSubjectLine(jobInfo);
+
+        // Filter out completely blank material rows
+        const validMaterials = (calcBatch.materials || []).filter(m => m && m.calc && !m.calc.isBlank && m.calc.isValid);
+        // Filter out completely blank operation rows
+        const validOperations = (calcBatch.operations || []).filter(o => o && o.calc && !o.calc.isBlank && o.calc.isValid);
+        // Filter out completely blank accessory rows (keep valid zero-cost named accessories)
+        const validAccessories = (calcBatch.accessories || []).filter(a => a && a.calc && !a.calc.isBlank && a.calc.isValid);
+
+        const matchedOpIds = new Set();
+        const components = validMaterials.map((mat, idx) => {
+            const rawCompName = (mat.componentName || '').trim() || `Component ${idx + 1}`;
+            const displayCompName = rawCompName.replace(/[:\-\s]+$/, '').trim() || `Component ${idx + 1}`;
+            const matQty = mat.quantity || 1;
+            const totalMatCost = roundPaisa(mat.calc.materialCost);
+            const unitMatPrice = matQty > 1 ? roundPaisa(totalMatCost / matQty) : null;
+
+            const compOps = validOperations.filter(o => {
+                const opComp = (o.componentName || '').trim().toLowerCase();
+                if (opComp && opComp === rawCompName.toLowerCase()) {
+                    matchedOpIds.add(o.id);
+                    return true;
+                }
+                return false;
+            });
+
+            const opsList = compOps.map(op => {
+                const isPerPiece = op.scope === 'PER_PIECE';
+                const opQty = (isPerPiece && matQty > 1) ? matQty : null;
+                const totalOpCost = roundPaisa(op.calc.cost);
+                const unitOpPrice = (isPerPiece && matQty > 1) ? roundPaisa(totalOpCost / matQty) : null;
+
+                let label = String(op.operationName || '').trim();
+                if (op.method === 'HOURLY' && op.hours) {
+                    label = `${label} (${formatHoursCompact(op.hours)} hrs)`;
+                }
+
+                return {
+                    id: op.id,
+                    label,
+                    method: op.method,
+                    scope: op.scope,
+                    hours: op.hours,
+                    rate: op.rate,
+                    unitPrice: unitOpPrice,
+                    quantity: opQty,
+                    total: totalOpCost
+                };
+            });
+
+            const opsSubtotal = opsList.reduce((s, o) => s + o.total, 0);
+            const subtotal = roundPaisa(totalMatCost + opsSubtotal);
+
+            return {
+                sNo: idx + 1,
+                id: mat.id,
+                componentName: displayCompName,
+                rawComponentName: rawCompName,
+                materialName: mat.materialName || 'Mild Steel',
+                dimensionsText: formatShapeDimensions(mat),
+                chargeableWeightKg: mat.calc.chargeableWeightKg,
+                chargeableWeightText: formatWeightCompact(mat.calc.chargeableWeightKg),
+                exactWeightKg: mat.calc.totalExactWeightKg,
+                densityKgM3: mat.densityKgM3,
+                weightPolicy: mat.weightPolicy || 'exact',
+                ratePerKg: mat.pricePerKg || 0,
+                rateText: formatRateCompact(mat.pricePerKg || 0),
+                quantity: matQty,
+                materialUnitPrice: unitMatPrice,
+                materialQuantity: matQty > 1 ? matQty : null,
+                materialCost: totalMatCost,
+                operations: opsList,
+                subtotal
+            };
+        });
+
+        // Any valid operations not matched to a valid material component (e.g. General / Batch)
+        const unlinkedOps = validOperations
+            .filter(o => !matchedOpIds.has(o.id))
+            .map(op => {
+                const totalOpCost = roundPaisa(op.calc.cost);
+                let label = String(op.operationName || '').trim();
+                if (op.method === 'HOURLY' && op.hours) {
+                    label = `${label} (${formatHoursCompact(op.hours)} hrs)`;
+                }
+                return {
+                    id: op.id,
+                    label,
+                    method: op.method,
+                    scope: op.scope,
+                    hours: op.hours,
+                    rate: op.rate,
+                    unitPrice: null,
+                    quantity: null,
+                    total: totalOpCost
+                };
+            });
+
+        const accessories = validAccessories.map(acc => {
+            const isFixed = !!acc.isFixedAmount;
+            const totalAccCost = roundPaisa(acc.calc.amount);
+            const accQty = isFixed ? null : (acc.quantity || 1);
+            const unitAccPrice = isFixed ? null : roundPaisa(acc.unitPrice || 0);
+            const desc = String(acc.description || '').trim() || 'Accessory / Expense';
+
+            return {
+                id: acc.id,
+                description: desc,
+                isFixedAmount: isFixed,
+                unitPrice: unitAccPrice,
+                quantity: accQty,
+                total: totalAccCost
+            };
+        });
+
+        const accessoriesSubtotal = roundPaisa(accessories.reduce((s, a) => s + a.total, 0));
+        const comm = calcBatch.commercial || calculateCommercialPricing(calcBatch.totalManufacturingCost || 0, state.pricing);
+
+        const rawGst = state && state.pricing ? state.pricing.gstRate : comm.gstRate;
+        const isGstEntered = rawGst !== null && rawGst !== undefined && rawGst !== '' && !isNaN(Number(rawGst));
+        let gstMode = 'EXCLUDED';
+        if (isGstEntered) {
+            gstMode = Number(rawGst) > 0 ? 'APPLIED' : 'ZERO_RATED';
+        }
+
+        return {
+            meta: {
+                customerName,
+                customerAddress,
+                kindAttention,
+                quoteNo,
+                quoteDate,
+                hsnCode,
+                productCode,
+                productName,
+                subjectLine
+            },
+            components,
+            unlinkedOperations: unlinkedOps,
+            accessories,
+            accessoriesSubtotal,
+            commercial: {
+                manufacturingCost: roundPaisa(comm.manufacturingCost),
+                pricingMethod: comm.pricingMethod,
+                pricingLabel: comm.pricingMethod === 'MARKUP'
+                    ? `Cost Markup (${comm.percentage}%):`
+                    : `Profit Margin (${comm.percentage}%):`,
+                percentage: comm.percentage,
+                profitAmount: roundPaisa(comm.profitAmount),
+                sellingPriceBeforeDiscount: roundPaisa(comm.sellingPriceBeforeDiscount),
+                hasDiscount: comm.discountAmount > 0,
+                discountType: comm.discountType,
+                discountValue: comm.discountValue,
+                discountAmount: roundPaisa(comm.discountAmount),
+                sellingPriceAfterDiscount: roundPaisa(comm.sellingPriceAfterDiscount),
+                gstMode,
+                hasGst: gstMode === 'APPLIED',
+                gstRate: comm.gstRate,
+                gstAmount: roundPaisa(comm.gstAmount),
+                finalAmount: roundPaisa(comm.finalAmount)
+            }
+        };
+    }
+
     return {
         DEFAULT_MATERIALS,
         SHAPE_DEFINITIONS,
@@ -740,6 +1029,13 @@
         calculateAccessory,
         calculateCommercialPricing,
         calculateEntireBatch,
-        getDemonstrationTestData
+        getDemonstrationTestData,
+        normalizeKindAttention,
+        buildSubjectLine,
+        formatShapeDimensions,
+        formatWeightCompact,
+        formatRateCompact,
+        formatDisplayDate,
+        buildNormalizedQuotation
     };
 }));

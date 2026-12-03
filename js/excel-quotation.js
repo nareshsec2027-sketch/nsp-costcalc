@@ -119,6 +119,15 @@
             throw new Error('ExcelJS library is not available.');
         }
 
+        const Core = (typeof NSPCostCalcCore !== 'undefined')
+            ? NSPCostCalcCore
+            : (root.NSPCostCalcCore || (typeof require !== 'undefined' ? require('./calculator-core.js') : null));
+        if (!Core || typeof Core.buildNormalizedQuotation !== 'function') {
+            throw new Error('NSPCostCalcCore.buildNormalizedQuotation is not available.');
+        }
+
+        const norm = Core.buildNormalizedQuotation(state, batch);
+
         const branding = (typeof NSP_BRANDING !== 'undefined')
             ? NSP_BRANDING
             : (root.NSP_BRANDING || (typeof require !== 'undefined' ? require('./company-assets.js') : null));
@@ -131,63 +140,42 @@
 
         // -------------------------------------------------------------
         // PRE-CALCULATE DOCUMENT HEIGHT FOR SMART INDUSTRIAL PAGINATION
-        // Determines whether to scale cleanly onto a single A4 page or
-        // apply intelligent section-aware page breaks so components
-        // never split across pages and the footer never hangs alone.
         // -------------------------------------------------------------
-        const subjectText = (state.jobInfo.productName ? `Subject: Quotation for ${state.jobInfo.productName}` : '') + (state.jobInfo.description ? ` — ${state.jobInfo.description}` : '');
+        const subjectText = norm.meta.subjectLine ? `Subject: ${norm.meta.subjectLine}` : '';
         const subjectLines = subjectText.length > 70 ? Math.ceil(subjectText.length / 65) : (subjectText ? 1 : 0);
         const subjectRowHeight = subjectLines > 1 ? (14 + subjectLines * 12) : (subjectLines === 1 ? 20 : 0);
-        const customerAddressText = state.jobInfo.customerAddress || '';
+        const customerAddressText = norm.meta.customerAddress || '';
         const addrRowHeight = customerAddressText.length > 45 ? 26 : 17;
-        const headerAndRefHeight = 109.25 + 4 + 22 + 4 + (17 + addrRowHeight + 17 + subjectRowHeight) + 4 + 22; // ~236 pt
-        
+        const headerAndRefHeight = 109.25 + 4 + 22 + 4 + (17 + addrRowHeight + 17 + subjectRowHeight) + 4 + 22;
+
         let totalComponentsHeight = 0;
-        const compHeights = batch.materials.map((mat, idx) => {
-            const compName = mat.componentName || `Component ${idx + 1}`;
-            const compOps = batch.operations.filter(o =>
-                (o.componentName || '').trim().toLowerCase() === compName.trim().toLowerCase()
-            );
-            const specsHeight = 3 * 15; // 45 pt for 3 compact, consolidated spec rows
-            let opsHeight = 0;
-            compOps.forEach(op => {
-                const isPerPiece = op.scope === 'PER_PIECE';
-                let isTwoLines = false;
-                if (op.method === 'HOURLY') {
-                    const detail = isPerPiece
-                        ? `${op.hours} hrs @ Rs. ${round2(op.rate)}/hr/pc`
-                        : `Batch: ${op.hours} hrs x Rs. ${round2(op.rate)}/hr`;
-                    if ((op.operationName.length + detail.length) > 34) isTwoLines = true;
-                }
-                opsHeight += (isTwoLines ? 28 : 17);
-            });
-            const h = 18 + specsHeight + 17 + opsHeight + 18 + 4; // title + specs + raw mat + ops + subtotal + gap
+        const compHeights = norm.components.map(comp => {
+            const specsHeight = 2 * 14;
+            const opsHeight = comp.operations.reduce((sum, op) => sum + (op.label.length > 44 ? 26 : 16), 0);
+            const h = 18 + specsHeight + 16 + opsHeight + 18 + 4;
             totalComponentsHeight += h;
-            return { compName, compOps, height: h };
+            return { compName: comp.componentName, height: h };
         });
 
         let accHeight = 0;
-        if (batch.accessories && batch.accessories.length > 0) {
+        if (norm.accessories.length > 0) {
             let accItemsHeight = 0;
-            batch.accessories.forEach(a => {
-                accItemsHeight += (((a.description || '').length > 46) ? 28 : 17);
+            norm.accessories.forEach(a => {
+                accItemsHeight += ((a.description.length > 46) ? 26 : 16);
             });
             accHeight = 18 + accItemsHeight + 18 + 4;
         }
 
-        let summaryHeight = 18 + 16 + 16; // mfg cost + margin/markup + pre-discount
-        if (batch.commercial && batch.commercial.discountAmount > 0) summaryHeight += 32;
-        if (batch.commercial && batch.commercial.gstRate > 0) summaryHeight += 16;
+        let summaryHeight = 18 + 16 + 16 + 16; // mfg cost + margin/markup + pre-discount + gst/excl-gst
+        if (norm.commercial.hasDiscount) summaryHeight += 32;
         summaryHeight += 22; // final total
-        const footerHeight = 4 + 98.0; // gap + footer banner
+        const footerHeight = 4 + 98.0;
         const summaryAndFooterHeight = summaryHeight + footerHeight;
 
         const estimatedTotalHeight = headerAndRefHeight + totalComponentsHeight + accHeight + summaryAndFooterHeight;
-        // Standard demonstration quotation (~830 pt) fits on one single A4 page cleanly with fitToHeight: 1
-        // Genuinely long quotations (>880 pt, like the 4-component mould set) paginate across multiple pages
         const isSinglePage = estimatedTotalHeight <= 880;
 
-        const quoteRefNo = state.jobInfo.referenceNumber || 'NSP-QUO-001';
+        const quoteRefNo = norm.meta.quoteNo;
 
         const ws = wb.addWorksheet('Quotation', {
             views: [{ showGridLines: false, zoomScale: 100 }],
@@ -276,14 +264,13 @@
         // Left: Cols A:B (Customer Address & Attention)
         // Right: Col C (Labels, right-aligned) & Col D (Values, left/center-aligned)
         // -------------------------------------------------------------
-        const customerName = state.jobInfo.customerName || 'Customer';
-        const customerAddress = state.jobInfo.customerAddress || '';
-        const kindAttention = state.jobInfo.kindAttention || '';
-        const quoteNo = state.jobInfo.referenceNumber || 'NSP-QUO-001';
-        const quoteDate = formatDisplayDate(state.jobInfo.date) || formatDisplayDate(new Date().toISOString().split('T')[0]);
-        const hsnCode = state.jobInfo.hsnCode || '';
-        const productCode = state.jobInfo.productCode || '';
-        const productName = state.jobInfo.productName || '';
+        const customerName = norm.meta.customerName;
+        const customerAddress = norm.meta.customerAddress;
+        const kindAttention = norm.meta.kindAttention;
+        const quoteNo = norm.meta.quoteNo;
+        const quoteDate = norm.meta.quoteDate;
+        const hsnCode = norm.meta.hsnCode;
+        const productCode = norm.meta.productCode;
 
         // Row 9: Customer Name / Quotation No.
         ws.mergeCells('A9:B9');
@@ -341,19 +328,17 @@
         ws.getRow(11).height = 17;
 
         // Row 12: Project / Job Subject Line
-        if (productName || state.jobInfo.description) {
+        const hasSubject = !!norm.meta.subjectLine;
+        if (hasSubject) {
             ws.mergeCells('A12:D12');
-            const jobTitle = productName 
-                ? `Subject: Quotation for ${productName}${state.jobInfo.description ? ' — ' + state.jobInfo.description : ''}`
-                : `Subject: ${state.jobInfo.description}`;
-            ws.getCell('A12').value = jobTitle;
+            ws.getCell('A12').value = `Subject: ${norm.meta.subjectLine}`;
             ws.getCell('A12').font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF1E293B' } };
             ws.getCell('A12').alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
             ws.getRow(12).height = subjectRowHeight || 20;
         }
 
         // Apply clean border around the customer/reference header box (Rows 9–12)
-        const headerEndRow = (productName || state.jobInfo.description) ? 12 : 11;
+        const headerEndRow = hasSubject ? 12 : 11;
         for (let r = 9; r <= headerEndRow; r++) {
             ['A', 'B', 'C', 'D'].forEach(c => {
                 const cell = ws.getCell(`${c}${r}`);
@@ -381,7 +366,7 @@
 
         const headers = [
             { col: 'A', text: 'DESCRIPTION', align: 'left' },
-            { col: 'B', text: 'UNIT PRICE (Rs.)', align: 'right' },
+            { col: 'B', text: 'PRICE (Rs.)', align: 'right' },
             { col: 'C', text: 'QTY', align: 'center' },
             { col: 'D', text: 'TOTAL (Rs.)', align: 'right' }
         ];
@@ -404,20 +389,11 @@
 
         // -------------------------------------------------------------
         // 5. COMPONENT MANUFACTURING SECTIONS
-        // Each component has:
-        // - Heading: 10.5pt bold
-        // - Consolidated Specifications: 9.5pt regular
-        // - Operations: 10pt regular with two-line dynamic wrapping
-        // - DEDICATED COMPONENT SUBTOTAL ROW: 10.5pt bold, Subtle Gray Background (#F1F5F9)
         // -------------------------------------------------------------
-        batch.materials.forEach((mat, idx) => {
-            const itemNum = idx + 1;
-            const compName = mat.componentName || `Component ${itemNum}`;
-            const compMeta = compHeights[idx] || { height: 140 };
+        norm.components.forEach((comp, idx) => {
+            const compMeta = compHeights[idx] || { height: 120 };
 
-            // Section-aware page break for multi-page documents: keep components intact
-            // Also avoid leaving only the summary and footer alone on the final page
-            const isLastComp = (idx === batch.materials.length - 1);
+            const isLastComp = (idx === norm.components.length - 1);
             const wouldOrphanSummary = isLastComp && (currentPageRemainingHeight - compMeta.height < summaryAndFooterHeight);
 
             if (!isSinglePage && idx > 0 && (compMeta.height > currentPageRemainingHeight || wouldOrphanSummary)) {
@@ -430,7 +406,7 @@
             }
 
             // 5.1 Component Title Row
-            ws.getCell(`A${curRow}`).value = `${itemNum}. ${compName}`;
+            ws.getCell(`A${curRow}`).value = `${comp.sNo}. ${comp.componentName}`;
             ws.getCell(`A${curRow}`).font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
             ws.getCell(`A${curRow}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
             ws.getCell(`B${curRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
@@ -439,31 +415,21 @@
             ws.getCell(`A${curRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
 
             ['A', 'B', 'C', 'D'].forEach(c => {
-                ws.getCell(`${c}${curRow}`).border = {
-                    top: { style: 'thin', color: { argb: COLOR_BORDER } },
-                    bottom: { style: 'thin', color: { argb: COLOR_BORDER } },
-                    left: { style: 'thin', color: { argb: COLOR_BORDER } },
-                    right: { style: 'thin', color: { argb: COLOR_BORDER } }
-                };
+                ws.getCell(`${c}${curRow}`).border = borderThin;
             });
             ws.getRow(curRow).height = 18;
             curRow++;
 
-            // 5.2 Technical Specifications Rows (Consolidated 3-Row Layout, 9.5pt regular)
-            // Distinguishes Size, Material, Unit/Total Exact Weight, Chargeable Weight, and Rate
-            const specs = [];
-            specs.push(`Size: ${formatShapeDimensions(mat)}  |  Material: ${mat.materialName || 'Steel'}`);
-            if (mat.quantity > 1) {
-                specs.push(`Unit Wt: ${round3(mat.calc.unitWeightKg).toFixed(3)} kg/pc  |  Total: ${round3(mat.calc.totalExactWeightKg).toFixed(3)} kg (${mat.quantity} pcs)  |  Chargeable: ${round3(mat.calc.chargeableWeightKg).toFixed(3)} kg`);
-            } else {
-                specs.push(`Exact Weight: ${round3(mat.calc.totalExactWeightKg).toFixed(3)} kg  |  Chargeable Weight: ${round3(mat.calc.chargeableWeightKg).toFixed(3)} kg`);
-            }
-            specs.push(`Material Rate: Rs. ${round2(mat.pricePerKg || 0).toFixed(2)}/kg`);
+            // 5.2 Compact Customer-Facing Material Specifications
+            const specLines = [
+                `Matl: ${comp.materialName}  |  Size: ${comp.dimensionsText}`,
+                `Weight: ${comp.chargeableWeightText}  |  Rate: ${comp.rateText}`
+            ];
 
-            specs.forEach(spec => {
+            specLines.forEach(spec => {
                 const cell = ws.getCell(`A${curRow}`);
                 cell.value = `    ${spec}`;
-                cell.font = { name: 'Arial', size: 9.5, color: { argb: 'FF475569' } };
+                cell.font = { name: 'Arial', size: 9, color: { argb: 'FF475569' } };
                 cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
 
                 ['A', 'B', 'C', 'D'].forEach(c => {
@@ -472,34 +438,32 @@
                         right: { style: 'thin', color: { argb: COLOR_BORDER } }
                     };
                 });
-                ws.getRow(curRow).height = 15;
+                ws.getRow(curRow).height = 14;
                 curRow++;
             });
 
-            // 5.3 Raw Material Cost Row (Unit Price * Quantity = Total Amount)
-            const matQty = mat.quantity || 1;
-            const totalMatCost = round2(mat.calc.materialCost);
-            const unitMatPrice = round2(totalMatCost / matQty);
-
-            const rawMatDesc = `    Raw Material (${round3(mat.calc.chargeableWeightKg).toFixed(3)} kg @ Rs. ${round2(mat.pricePerKg || 0).toFixed(2)}/kg)`;
+            // 5.3 Material Cost Row
             const rawCell = ws.getCell(`A${curRow}`);
-            rawCell.value = rawMatDesc;
+            rawCell.value = '    Material';
             rawCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
-            rawCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+            rawCell.alignment = { vertical: 'middle', horizontal: 'left' };
 
-            const rawPriceCell = ws.getCell(`B${curRow}`);
-            rawPriceCell.value = unitMatPrice;
-            rawPriceCell.numFmt = '#,##0.00';
-            rawPriceCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
-            rawPriceCell.alignment = { vertical: 'middle', horizontal: 'right' };
-
-            const rawQtyCell = ws.getCell(`C${curRow}`);
-            rawQtyCell.value = matQty;
-            rawQtyCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
-            rawQtyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+            if (comp.materialUnitPrice !== null) {
+                const rawPriceCell = ws.getCell(`B${curRow}`);
+                rawPriceCell.value = comp.materialUnitPrice;
+                rawPriceCell.numFmt = '#,##0.00';
+                rawPriceCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                rawPriceCell.alignment = { vertical: 'middle', horizontal: 'right' };
+            }
+            if (comp.materialQuantity !== null) {
+                const rawQtyCell = ws.getCell(`C${curRow}`);
+                rawQtyCell.value = comp.materialQuantity;
+                rawQtyCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                rawQtyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+            }
 
             const rawTotCell = ws.getCell(`D${curRow}`);
-            rawTotCell.value = totalMatCost;
+            rawTotCell.value = comp.materialCost;
             rawTotCell.numFmt = '#,##0.00';
             rawTotCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
             rawTotCell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -510,66 +474,34 @@
                     right: { style: 'thin', color: { argb: COLOR_BORDER } }
                 };
             });
-            ws.getRow(curRow).height = 17;
+            ws.getRow(curRow).height = 16;
             curRow++;
 
-            // 5.4 Machining Operations for this component
-            const compOps = batch.operations.filter(o =>
-                (o.componentName || '').trim().toLowerCase() === compName.trim().toLowerCase()
-            );
-
-            compOps.forEach(op => {
-                const isPerPiece = op.scope === 'PER_PIECE';
-                const opQty = isPerPiece ? (mat.quantity || 1) : 1;
-                const totalOpCost = round2(op.calc.cost);
-                const unitOpPrice = isPerPiece ? round2(totalOpCost / opQty) : totalOpCost;
-
-                let opDesc = '';
-                let isTwoLines = false;
-                if (isPerPiece) {
-                    if (op.method === 'HOURLY') {
-                        const detail = `${op.hours} hrs @ Rs. ${round2(op.rate)}/hr/pc`;
-                        if ((op.operationName.length + detail.length) > 34) {
-                            opDesc = `    ${op.operationName}\n        (${detail})`;
-                            isTwoLines = true;
-                        } else {
-                            opDesc = `    ${op.operationName} (${detail})`;
-                        }
-                    } else {
-                        opDesc = `    ${op.operationName} (Per piece)`;
-                    }
-                } else {
-                    if (op.method === 'HOURLY') {
-                        const detail = `Batch: ${op.hours} hrs x Rs. ${round2(op.rate)}/hr`;
-                        if ((op.operationName.length + detail.length) > 34) {
-                            opDesc = `    ${op.operationName}\n        ${detail}`;
-                            isTwoLines = true;
-                        } else {
-                            opDesc = `    ${op.operationName} [${detail}]`;
-                        }
-                    } else {
-                        opDesc = `    ${op.operationName} [Batch charge]`;
-                    }
-                }
+            // 5.4 Machining Operations
+            comp.operations.forEach(op => {
+                const isTwoLines = op.label.length > 44;
 
                 const opCell = ws.getCell(`A${curRow}`);
-                opCell.value = opDesc;
+                opCell.value = `    ${op.label}`;
                 opCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
                 opCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
 
-                const opPriceCell = ws.getCell(`B${curRow}`);
-                opPriceCell.value = unitOpPrice;
-                opPriceCell.numFmt = '#,##0.00';
-                opPriceCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
-                opPriceCell.alignment = { vertical: 'middle', horizontal: 'right' };
-
-                const opQtyCell = ws.getCell(`C${curRow}`);
-                opQtyCell.value = opQty;
-                opQtyCell.font = { name: 'Arial', size: 10, color: { argb: isPerPiece ? 'FF1E293B' : 'FF64748B' } };
-                opQtyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+                if (op.unitPrice !== null) {
+                    const opPriceCell = ws.getCell(`B${curRow}`);
+                    opPriceCell.value = op.unitPrice;
+                    opPriceCell.numFmt = '#,##0.00';
+                    opPriceCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                    opPriceCell.alignment = { vertical: 'middle', horizontal: 'right' };
+                }
+                if (op.quantity !== null) {
+                    const opQtyCell = ws.getCell(`C${curRow}`);
+                    opQtyCell.value = op.quantity;
+                    opQtyCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                    opQtyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+                }
 
                 const opTotCell = ws.getCell(`D${curRow}`);
-                opTotCell.value = totalOpCost;
+                opTotCell.value = op.total;
                 opTotCell.numFmt = '#,##0.00';
                 opTotCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
                 opTotCell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -580,22 +512,17 @@
                         right: { style: 'thin', color: { argb: COLOR_BORDER } }
                     };
                 });
-                ws.getRow(curRow).height = isTwoLines ? 28 : 17;
+                ws.getRow(curRow).height = isTwoLines ? 26 : 16;
                 curRow++;
             });
 
-            // 5.5 DEDICATED COMPONENT SUBTOTAL ROW
-            // Never placed on an operation row! Explicit subtotal row with subtle gray background.
-            const compSubtotal = batch.componentBreakdowns[mat.componentName]
-                ? batch.componentBreakdowns[mat.componentName].subtotal
-                : (mat.calc.materialCost + compOps.reduce((sum, o) => sum + o.calc.cost, 0));
-
-            ws.getCell(`A${curRow}`).value = `Subtotal — ${compName}`;
+            // 5.5 Component Subtotal Row
+            ws.getCell(`A${curRow}`).value = `Subtotal — ${comp.componentName}`;
             ws.getCell(`A${curRow}`).font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
             ws.getCell(`A${curRow}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
             const compSubtotalCell = ws.getCell(`D${curRow}`);
-            compSubtotalCell.value = round2(compSubtotal);
+            compSubtotalCell.value = comp.subtotal;
             compSubtotalCell.numFmt = '#,##0.00';
             compSubtotalCell.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
             compSubtotalCell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -608,16 +535,52 @@
             ws.getRow(curRow).height = 18;
             curRow++;
 
-            // Small gap between components
             ws.getRow(curRow).height = 4;
             curRow++;
         });
 
+        // 5.6 General / Unlinked Operations (if any)
+        if (norm.unlinkedOperations.length > 0) {
+            ws.getCell(`A${curRow}`).value = 'GENERAL / BATCH OPERATIONS';
+            ws.getCell(`A${curRow}`).font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+            ws.getCell(`A${curRow}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+            ['A', 'B', 'C', 'D'].forEach(c => {
+                const cell = ws.getCell(`${c}${curRow}`);
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
+                cell.border = borderThin;
+            });
+            ws.getRow(curRow).height = 18;
+            curRow++;
+
+            norm.unlinkedOperations.forEach(op => {
+                ws.getCell(`A${curRow}`).value = `    ${op.label}`;
+                ws.getCell(`A${curRow}`).font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                ws.getCell(`A${curRow}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+                const opTotCell = ws.getCell(`D${curRow}`);
+                opTotCell.value = op.total;
+                opTotCell.numFmt = '#,##0.00';
+                opTotCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                opTotCell.alignment = { vertical: 'middle', horizontal: 'right' };
+
+                ['A', 'B', 'C', 'D'].forEach(c => {
+                    ws.getCell(`${c}${curRow}`).border = {
+                        left: { style: 'thin', color: { argb: COLOR_BORDER } },
+                        right: { style: 'thin', color: { argb: COLOR_BORDER } }
+                    };
+                });
+                ws.getRow(curRow).height = 16;
+                curRow++;
+            });
+
+            ws.getRow(curRow).height = 4;
+            curRow++;
+        }
+
         // -------------------------------------------------------------
-        // 6. ACCESSORIES & BOUGHT-OUT ITEMS (Integrated 4-Column Table)
+        // 6. ACCESSORIES & BOUGHT-OUT ITEMS (Empty rows already excluded)
         // -------------------------------------------------------------
-        if (batch.accessories && batch.accessories.length > 0) {
-            // Section-aware page break for multi-page documents: keep accessories intact
+        if (norm.accessories.length > 0) {
             if (!isSinglePage && accHeight > currentPageRemainingHeight) {
                 if (curRow > 1) {
                     ws.getRow(curRow - 1).addPageBreak();
@@ -627,47 +590,42 @@
                 currentPageRemainingHeight -= accHeight;
             }
 
-            // Section divider
             ws.getCell(`A${curRow}`).value = 'ACCESSORIES & BOUGHT-OUT ITEMS';
             ws.getCell(`A${curRow}`).font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
             ws.getCell(`A${curRow}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-            ws.getCell(`A${curRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
-            ws.getCell(`B${curRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
-            ws.getCell(`C${curRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
-            ws.getCell(`D${curRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
-
             ['A', 'B', 'C', 'D'].forEach(c => {
-                ws.getCell(`${c}${curRow}`).border = borderThin;
+                const cell = ws.getCell(`${c}${curRow}`);
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_BOX_BG } };
+                cell.border = borderThin;
             });
             ws.getRow(curRow).height = 18;
             curRow++;
 
-            batch.accessories.forEach(acc => {
-                const isFixed = !!acc.isFixedAmount;
-                const accQty = isFixed ? 1 : (acc.quantity || 1);
-                const totalAccCost = round2(acc.calc.amount);
-                const unitAccPrice = isFixed ? totalAccCost : round2(acc.unitPrice || 0);
-                const accDesc = isFixed ? `    ${acc.description} [Lump sum]` : `    ${acc.description}`;
-                const isLongAcc = accDesc.length > 46;
+            norm.accessories.forEach(acc => {
+                const isLongAcc = acc.description.length > 46;
 
                 const accCell = ws.getCell(`A${curRow}`);
-                accCell.value = accDesc;
+                accCell.value = `    ${acc.description}`;
                 accCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
                 accCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
 
-                const accRate = ws.getCell(`B${curRow}`);
-                accRate.value = unitAccPrice;
-                accRate.numFmt = '#,##0.00';
-                accRate.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
-                accRate.alignment = { vertical: 'middle', horizontal: 'right' };
+                if (acc.unitPrice !== null) {
+                    const accRate = ws.getCell(`B${curRow}`);
+                    accRate.value = acc.unitPrice;
+                    accRate.numFmt = '#,##0.00';
+                    accRate.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                    accRate.alignment = { vertical: 'middle', horizontal: 'right' };
+                }
 
-                const accQtyCell = ws.getCell(`C${curRow}`);
-                accQtyCell.value = accQty;
-                accQtyCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
-                accQtyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+                if (acc.quantity !== null) {
+                    const accQtyCell = ws.getCell(`C${curRow}`);
+                    accQtyCell.value = acc.quantity;
+                    accQtyCell.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
+                    accQtyCell.alignment = { vertical: 'middle', horizontal: 'center' };
+                }
 
                 const accTotal = ws.getCell(`D${curRow}`);
-                accTotal.value = totalAccCost;
+                accTotal.value = acc.total;
                 accTotal.numFmt = '#,##0.00';
                 accTotal.font = { name: 'Arial', size: 10, color: { argb: 'FF1E293B' } };
                 accTotal.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -678,17 +636,16 @@
                         right: { style: 'thin', color: { argb: COLOR_BORDER } }
                     };
                 });
-                ws.getRow(curRow).height = isLongAcc ? 28 : 17;
+                ws.getRow(curRow).height = isLongAcc ? 26 : 16;
                 curRow++;
             });
 
-            // Accessories Subtotal Row
             ws.getCell(`A${curRow}`).value = 'Subtotal — Accessories & Bought-outs';
             ws.getCell(`A${curRow}`).font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
             ws.getCell(`A${curRow}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
             const accSubtotalCell = ws.getCell(`D${curRow}`);
-            accSubtotalCell.value = round2(batch.totalAccessoriesCost);
+            accSubtotalCell.value = norm.accessoriesSubtotal;
             accSubtotalCell.numFmt = '#,##0.00';
             accSubtotalCell.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
             accSubtotalCell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -701,17 +658,12 @@
             ws.getRow(curRow).height = 18;
             curRow++;
 
-            // Small gap
             ws.getRow(curRow).height = 4;
             curRow++;
         }
 
         // -------------------------------------------------------------
         // 7. COMMERCIAL SUMMARY SECTION
-        // Integrated directly into columns A to D.
-        // Columns A through C merged for descriptive labels (right-aligned).
-        // Column D holds all numeric monetary values (right-aligned, formatted #,##0.00).
-        // Reconciles with the authoritative calculation engine.
         // -------------------------------------------------------------
         if (!isSinglePage && summaryAndFooterHeight > currentPageRemainingHeight) {
             if (curRow > 1) {
@@ -719,6 +671,8 @@
             }
             currentPageRemainingHeight = 748 - summaryAndFooterHeight;
         }
+
+        const comm = norm.commercial;
 
         // 7.1 Total Manufacturing Cost Subtotal
         ws.mergeCells(`A${curRow}:C${curRow}`);
@@ -728,7 +682,7 @@
         mfgLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
         const mfgVal = ws.getCell(`D${curRow}`);
-        mfgVal.value = round2(batch.totalManufacturingCost);
+        mfgVal.value = comm.manufacturingCost;
         mfgVal.numFmt = '#,##0.00';
         mfgVal.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
         mfgVal.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -743,16 +697,14 @@
         curRow++;
 
         // 7.2 Profit Margin or Cost Markup Row
-        const isMargin = batch.commercial.pricingMethod === 'MARGIN';
-        const pricingName = isMargin ? 'Profit Margin' : 'Cost Markup';
         ws.mergeCells(`A${curRow}:C${curRow}`);
         const marginLabel = ws.getCell(`A${curRow}`);
-        marginLabel.value = `${pricingName} (${batch.commercial.percentage}%):`;
+        marginLabel.value = comm.pricingLabel;
         marginLabel.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
         marginLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
         const marginVal = ws.getCell(`D${curRow}`);
-        marginVal.value = round2(batch.commercial.profitAmount);
+        marginVal.value = comm.profitAmount;
         marginVal.numFmt = '#,##0.00';
         marginVal.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
         marginVal.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -762,38 +714,36 @@
         // 7.3 Selling Price Before Discount
         ws.mergeCells(`A${curRow}:C${curRow}`);
         const preDiscLabel = ws.getCell(`A${curRow}`);
-        preDiscLabel.value = 'Selling Price (Pre-Discount):';
+        preDiscLabel.value = comm.hasDiscount ? 'Selling Price (Pre-Discount):' : 'Selling Price:';
         preDiscLabel.font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
         preDiscLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
         const preDiscVal = ws.getCell(`D${curRow}`);
-        preDiscVal.value = round2(batch.commercial.sellingPriceBeforeDiscount);
+        preDiscVal.value = comm.sellingPriceBeforeDiscount;
         preDiscVal.numFmt = '#,##0.00';
         preDiscVal.font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
         preDiscVal.alignment = { vertical: 'middle', horizontal: 'right' };
         ws.getRow(curRow).height = 16;
         curRow++;
 
-        // 7.4 Discount (if any)
-        if (batch.commercial.discountAmount > 0) {
+        // 7.4 Discount (hidden when zero)
+        if (comm.hasDiscount) {
             ws.mergeCells(`A${curRow}:C${curRow}`);
             const discLabel = ws.getCell(`A${curRow}`);
-            const discDesc = batch.commercial.discountType === 'PERCENT'
-                ? `Discount (${batch.commercial.discountValue}%):`
+            discLabel.value = comm.discountType === 'PERCENT'
+                ? `Discount (${comm.discountValue}%):`
                 : 'Discount (Flat):';
-            discLabel.value = discDesc;
             discLabel.font = { name: 'Arial', size: 9.5, color: { argb: 'FFB91C1C' } };
             discLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
             const discVal = ws.getCell(`D${curRow}`);
-            discVal.value = -round2(batch.commercial.discountAmount);
+            discVal.value = -comm.discountAmount;
             discVal.numFmt = '#,##0.00';
             discVal.font = { name: 'Arial', size: 9.5, color: { argb: 'FFB91C1C' } };
             discVal.alignment = { vertical: 'middle', horizontal: 'right' };
             ws.getRow(curRow).height = 16;
             curRow++;
 
-            // Subtotal After Discount
             ws.mergeCells(`A${curRow}:C${curRow}`);
             const afterDiscLabel = ws.getCell(`A${curRow}`);
             afterDiscLabel.value = 'Subtotal After Discount:';
@@ -801,7 +751,7 @@
             afterDiscLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
             const afterDiscVal = ws.getCell(`D${curRow}`);
-            afterDiscVal.value = round2(batch.commercial.sellingPriceAfterDiscount);
+            afterDiscVal.value = comm.sellingPriceAfterDiscount;
             afterDiscVal.numFmt = '#,##0.00';
             afterDiscVal.font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
             afterDiscVal.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -809,33 +759,42 @@
             curRow++;
         }
 
-        // 7.5 GST Tax Explicit Display
-        if (batch.commercial.gstRate > 0) {
+        // 7.5 GST Tax Explicit Display (APPLIED vs ZERO_RATED vs EXCLUDED)
+        if (comm.gstMode === 'APPLIED' || comm.gstMode === 'ZERO_RATED') {
             ws.mergeCells(`A${curRow}:C${curRow}`);
             const gstLabel = ws.getCell(`A${curRow}`);
-            gstLabel.value = `GST Tax (${batch.commercial.gstRate}%):`;
+            gstLabel.value = `GST (${comm.gstRate}%):`;
             gstLabel.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
             gstLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
             const gstVal = ws.getCell(`D${curRow}`);
-            gstVal.value = round2(batch.commercial.gstAmount);
+            gstVal.value = comm.gstAmount;
             gstVal.numFmt = '#,##0.00';
             gstVal.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
             gstVal.alignment = { vertical: 'middle', horizontal: 'right' };
             ws.getRow(curRow).height = 16;
             curRow++;
+        } else {
+            ws.mergeCells(`A${curRow}:D${curRow}`);
+            const gstNote = ws.getCell(`A${curRow}`);
+            gstNote.value = 'GST: Extra as applicable (Quotation excludes GST)';
+            gstNote.font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FF475569' } };
+            gstNote.alignment = { vertical: 'middle', horizontal: 'right' };
+            ws.getRow(curRow).height = 15;
+            curRow++;
         }
 
         // 7.6 FINAL QUOTE TOTAL
-        // Bold, Green background (#D9EAD3), Framed medium border
         ws.mergeCells(`A${curRow}:C${curRow}`);
         const totalLabel = ws.getCell(`A${curRow}`);
-        totalLabel.value = 'FINAL QUOTE TOTAL (INR):';
+        totalLabel.value = comm.gstMode === 'APPLIED'
+            ? 'FINAL QUOTE TOTAL (Incl. GST):'
+            : (comm.gstMode === 'ZERO_RATED' ? 'FINAL QUOTE TOTAL (Incl. 0% GST):' : 'QUOTE TOTAL (Excl. GST):');
         totalLabel.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FF142E60' } };
         totalLabel.alignment = { vertical: 'middle', horizontal: 'right' };
 
         const totalVal = ws.getCell(`D${curRow}`);
-        totalVal.value = round2(batch.commercial.finalAmount);
+        totalVal.value = comm.finalAmount;
         totalVal.numFmt = '#,##0.00';
         totalVal.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FF142E60' } };
         totalVal.alignment = { vertical: 'middle', horizontal: 'right' };
